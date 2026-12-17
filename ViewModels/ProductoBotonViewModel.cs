@@ -41,9 +41,31 @@ public sealed class ProductoBotonViewModel : BaseViewModel
     public ComandoRelay AgregarCommand { get; }
 }
 
-/// <summary>Pestaña de categoría con sus productos activos.</summary>
-public sealed class CategoriaCapturaViewModel(string nombre, IReadOnlyList<ProductoBotonViewModel> productos)
+/// <summary>
+/// Pestaña de categoría con sus productos activos. Es un botón que no toma el foco
+/// (el foco se queda en el buscador y el escáner); al pulsarlo pide a la captura que la elija.
+/// </summary>
+public sealed class CategoriaCapturaViewModel : BaseViewModel
 {
-    public string Nombre { get; } = nombre;
-    public IReadOnlyList<ProductoBotonViewModel> Productos { get; } = productos;
+    private bool _esSeleccionada;
+
+    public CategoriaCapturaViewModel(string nombre, IReadOnlyList<ProductoBotonViewModel> productos,
+        Action<CategoriaCapturaViewModel> seleccionar)
+    {
+        Nombre = nombre;
+        Productos = productos;
+        SeleccionarCommand = new ComandoRelay(() => seleccionar(this));
+    }
+
+    public string Nombre { get; }
+    public IReadOnlyList<ProductoBotonViewModel> Productos { get; }
+
+    /// <summary>La pestaña elegida (se pinta en azul).</summary>
+    public bool EsSeleccionada
+    {
+        get => _esSeleccionada;
+        set => SetProperty(ref _esSeleccionada, value);
+    }
+
+    public ComandoRelay SeleccionarCommand { get; }
 }

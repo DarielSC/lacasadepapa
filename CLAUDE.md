@@ -87,6 +87,7 @@ Esquema en `Sql/01_esquema_lacasadepapa.sql` (leerlo antes de tocar datos). Tabl
 
 ## Captura de comandas
 - En el detalle de la mesa, cada cuenta abierta tiene "Capturar": el panel derecho pasa a la captura de esa cuenta (la lista de mesas sigue a la izquierda). "Listo" regresa al detalle. Cajero y dueño pueden capturar.
+- Las pestañas de categoría son **botones** (`ItemsControl` + estilo `PestanaCategoria`, `CategoriaCapturaViewModel.SeleccionarCommand`/`EsSeleccionada`) que no toman el foco, para que el buscador y el escáner lo conserven. No usar `ListBox`: un `ListBoxItem` con `Focusable="False"` no cambia la selección al hacer clic (ya pasó: solo se veía la primera categoría).
 - Se agrega por botón (pestañas de categoría, solo productos activos), buscador (sin acentos ni mayúsculas; Enter agrega el resaltado o el primero; flechas cambian el resaltado; Esc limpia) o escáner.
 - Cada clic o escaneo suma 1; si el producto ya está en la comanda en curso, sube su cantidad. Cantidades enteras, máximo 999 por renglón.
 - La comanda en curso vive **en memoria** y se corrige libremente con + y − (− en 1 quita el renglón). Solo "Confirmar comanda" guarda, en una transacción (`DatoConsumo.ConfirmarComandaAsync`): bloquea mesa y cuenta (`FOR UPDATE`, mismo orden que cerrar mesa), exige que sigan abiertas, copia precio y costo actuales, y escribe `capturar_consumos` en la bitácora.

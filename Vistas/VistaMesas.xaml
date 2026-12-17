@@ -311,12 +311,16 @@
                                     </TextBox.InputBindings>
                                 </TextBox>
 
-                                <ListBox DockPanel.Dock="Top" Margin="0,12,0,4" ItemsSource="{Binding Categorias}"
-                                         SelectedItem="{Binding CategoriaSeleccionada}" DisplayMemberPath="Nombre"
-                                         ItemContainerStyle="{StaticResource PestanaCategoria}" ItemsPanel="{StaticResource PanelEnFila}"
-                                         Background="Transparent" BorderThickness="0" Focusable="False" IsTextSearchEnabled="False"
-                                         ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                                         Visibility="{Binding MostrarCategorias, Converter={StaticResource BoolAVisible}}"/>
+                                <ItemsControl DockPanel.Dock="Top" Margin="0,12,0,4" ItemsSource="{Binding Categorias}"
+                                              ItemsPanel="{StaticResource PanelEnFila}" Focusable="False"
+                                              Visibility="{Binding MostrarCategorias, Converter={StaticResource BoolAVisible}}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Button Style="{StaticResource PestanaCategoria}" Content="{Binding Nombre}"
+                                                    Command="{Binding SeleccionarCommand}"/>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
 
                                 <Grid Margin="0,8,0,0">
                                     <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False"

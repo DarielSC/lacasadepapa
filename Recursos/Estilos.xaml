@@ -309,8 +309,11 @@
         <Setter Property="Focusable" Value="False"/>
     </Style>
 
-    <!-- Pestañas de categoría (ListBoxItem en fila): la elegida en azul -->
-    <Style x:Key="PestanaCategoria" TargetType="ListBoxItem">
+    <!-- Pestañas de categoría: botones en fila que no toman el foco (el foco sigue en el buscador).
+         Un ListBoxItem con Focusable=False no cambia la selección al clic; un botón sí responde.
+         DataContext = CategoriaCapturaViewModel; la elegida (EsSeleccionada) va en azul. -->
+    <Style x:Key="PestanaCategoria" TargetType="Button">
+        <Setter Property="Background" Value="{StaticResource BrushCampo}"/>
         <Setter Property="Foreground" Value="{StaticResource BrushAccion}"/>
         <Setter Property="FontSize" Value="18"/>
         <Setter Property="FontWeight" Value="SemiBold"/>
@@ -319,23 +322,23 @@
         <Setter Property="Focusable" Value="False"/>
         <Setter Property="Template">
             <Setter.Value>
-                <ControlTemplate TargetType="ListBoxItem">
-                    <Border x:Name="Borde" Background="{StaticResource BrushCampo}" BorderBrush="{StaticResource BrushAccion}"
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="Borde" Background="{TemplateBinding Background}" BorderBrush="{StaticResource BrushAccion}"
                             BorderThickness="2" CornerRadius="10" Padding="16,8">
                         <ContentPresenter/>
                     </Border>
-                    <ControlTemplate.Triggers>
-                        <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="Borde" Property="Background" Value="{StaticResource BrushFilaHover}"/>
-                        </Trigger>
-                        <Trigger Property="IsSelected" Value="True">
-                            <Setter TargetName="Borde" Property="Background" Value="{StaticResource BrushAccion}"/>
-                            <Setter Property="Foreground" Value="{StaticResource BrushCampo}"/>
-                        </Trigger>
-                    </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
+        <Style.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="Background" Value="{StaticResource BrushFilaHover}"/>
+            </Trigger>
+            <DataTrigger Binding="{Binding EsSeleccionada}" Value="True">
+                <Setter Property="Background" Value="{StaticResource BrushAccion}"/>
+                <Setter Property="Foreground" Value="{StaticResource BrushCampo}"/>
+            </DataTrigger>
+        </Style.Triggers>
     </Style>
 
     <!-- Etiqueta "Pagada" de las cuentas cerradas -->

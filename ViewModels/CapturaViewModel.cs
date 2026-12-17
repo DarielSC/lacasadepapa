@@ -67,7 +67,13 @@ public sealed class CapturaViewModel : BaseViewModel
     public CategoriaCapturaViewModel? CategoriaSeleccionada
     {
         get => _categoriaSeleccionada;
-        set => SetProperty(ref _categoriaSeleccionada, value);
+        set
+        {
+            var anterior = _categoriaSeleccionada;
+            if (!SetProperty(ref _categoriaSeleccionada, value)) return;
+            if (anterior is not null) anterior.EsSeleccionada = false;
+            if (value is not null) value.EsSeleccionada = true;
+        }
     }
 
     public string Busqueda
@@ -139,7 +145,8 @@ public sealed class CapturaViewModel : BaseViewModel
             _productos = productos.Select(p => new ProductoBotonViewModel(p, AgregarDesdeBoton)).ToList();
             Categorias.Clear();
             foreach (var grupo in productos.Zip(_productos).GroupBy(par => par.First.CategoriaNombre))
-                Categorias.Add(new CategoriaCapturaViewModel(grupo.Key, grupo.Select(par => par.Second).ToList()));
+                Categorias.Add(new CategoriaCapturaViewModel(grupo.Key, grupo.Select(par => par.Second).ToList(),
+                    categoria => CategoriaSeleccionada = categoria));
             CategoriaSeleccionada = Categorias.FirstOrDefault();
             Filtrar();
         }
