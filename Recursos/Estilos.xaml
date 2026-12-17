@@ -261,6 +261,83 @@
         <Setter Property="Margin" Value="0,0,0,12"/>
     </Style>
 
+    <!-- ===== Captura de comanda ===== -->
+
+    <!-- Botón grande de producto (por categoría o en resultados del buscador).
+         No toma el foco: el teclado se queda en el buscador y un Enter no lo "pulsa". -->
+    <Style x:Key="BotonProducto" TargetType="Button">
+        <Setter Property="Background" Value="{StaticResource BrushCampo}"/>
+        <Setter Property="Foreground" Value="{StaticResource BrushTexto}"/>
+        <Setter Property="BorderBrush" Value="{StaticResource BrushBorde}"/>
+        <Setter Property="Width" Value="160"/>
+        <Setter Property="Height" Value="88"/>
+        <Setter Property="Margin" Value="0,0,10,10"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Focusable" Value="False"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="Borde" Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="2" CornerRadius="10" Padding="8,6">
+                        <ContentPresenter HorizontalAlignment="Stretch" VerticalAlignment="Center"/>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Borde" Property="Background" Value="{StaticResource BrushFilaHover}"/>
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="Borde" Property="Background" Value="{StaticResource BrushFondo}"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+        <Style.Triggers>
+            <!-- Resultado del buscador que agrega Enter -->
+            <DataTrigger Binding="{Binding EsSeleccionado}" Value="True">
+                <Setter Property="BorderBrush" Value="{StaticResource BrushAccion}"/>
+                <Setter Property="Background" Value="{StaticResource BrushFilaHover}"/>
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+
+    <!-- Botones + y − de la comanda -->
+    <Style x:Key="BotonCantidad" TargetType="Button" BasedOn="{StaticResource BotonSecundario}">
+        <Setter Property="Width" Value="40"/>
+        <Setter Property="Height" Value="40"/>
+        <Setter Property="FontSize" Value="22"/>
+        <Setter Property="Focusable" Value="False"/>
+    </Style>
+
+    <!-- Pestañas de categoría (ListBoxItem en fila): la elegida en azul -->
+    <Style x:Key="PestanaCategoria" TargetType="ListBoxItem">
+        <Setter Property="Foreground" Value="{StaticResource BrushAccion}"/>
+        <Setter Property="FontSize" Value="18"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+        <Setter Property="Margin" Value="0,0,8,8"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Focusable" Value="False"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ListBoxItem">
+                    <Border x:Name="Borde" Background="{StaticResource BrushCampo}" BorderBrush="{StaticResource BrushAccion}"
+                            BorderThickness="2" CornerRadius="10" Padding="16,8">
+                        <ContentPresenter/>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Borde" Property="Background" Value="{StaticResource BrushFilaHover}"/>
+                        </Trigger>
+                        <Trigger Property="IsSelected" Value="True">
+                            <Setter TargetName="Borde" Property="Background" Value="{StaticResource BrushAccion}"/>
+                            <Setter Property="Foreground" Value="{StaticResource BrushCampo}"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <!-- Etiqueta "Pagada" de las cuentas cerradas -->
     <Style x:Key="EtiquetaPagada" TargetType="Border">
         <Setter Property="Background" Value="{StaticResource BrushExito}"/>

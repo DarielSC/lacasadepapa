@@ -51,17 +51,31 @@ public partial class MainWindow : Window
 
     // ---------- Navegación ----------
 
+    /// <summary>Pestaña que se está mostrando (para regresar a ella si el usuario no quiere salir).</summary>
+    private string? _claveActual;
+    private bool _regresandoPestana;
+
     private void Nav_Checked(object sender, RoutedEventArgs e)
     {
-        if (sender is not RadioButton rb) return;
+        if (_regresandoPestana || sender is not RadioButton rb) return;
         var clave = rb.Tag as string;
+        if (clave == _claveActual) return;
 
         // Segunda barrera: aunque el botón estuviera visible, un cajero no entra a pantallas de dueño
         if (EsSoloDueno(clave) && !SesionUsuario.EsDueno) return;
 
+        // Una comanda sin confirmar: se pregunta antes de dejar la pantalla
+        if (!PantallaPermiteSalir())
+        {
+            RegresarPestana();
+            return;
+        }
+
+        _claveActual = clave;
         AreaContenido.Content = clave switch
         {
-            "mesas" => new VistaMesas(new MesasViewModel(_datos.Mesas, _datos.Cuentas, new DialogosWpf())),
+            "mesas" => new VistaMesas(new MesasViewModel(_datos.Mesas, _datos.Cuentas, _datos.Productos,
+                _datos.Consumos, new DialogosWpf())),
             "productos" => new VistaProductos(_datos.Productos),
             "resumen" => new VistaPendiente("Resumen del día", "Ventas, efectivo, tarjeta, propinas y mesas abiertas. Corte a las 23:00."),
             "usuarios" => new VistaUsuarios(_datos.Usuarios),
@@ -69,10 +83,25 @@ public partial class MainWindow : Window
         };
     }
 
+    private bool PantallaPermiteSalir() => AreaContenido.Content is not IConfirmaSalida pantalla || pantalla.PuedeSalir();
+
+    /// <summary>Vuelve a marcar la pestaña de la pantalla que sigue visible, sin recrearla.</summary>
+    private void RegresarPestana()
+    {
+        var anterior = new[] { rbMesas, rbProductos, rbResumen, rbUsuarios }
+            .FirstOrDefault(r => (r.Tag as string) == _claveActual);
+        if (anterior is null) return;
+
+        _regresandoPestana = true;
+        try { anterior.IsChecked = true; }
+        finally { _regresandoPestana = false; }
+    }
+
     // ---------- Sesión y cierre ----------
 
     private void BtnCerrarSesion_Click(object sender, RoutedEventArgs e)
     {
+        if (!PantallaPermiteSalir()) return;
         CerrarSesionSolicitado = true;
         SesionUsuario.Cerrar();
         Close();
@@ -85,7 +114,7 @@ public partial class MainWindow : Window
         // Evita cerrar el sistema por accidente en pleno servicio
         var respuesta = MessageBox.Show(this, "¿Salir del sistema?", "La Casa de Papá",
             MessageBoxButton.YesNo, MessageBoxImage.Question);
-        if (respuesta != MessageBoxResult.Yes) e.Cancel = true;
+        if (respuesta != MessageBoxResult.Yes || !PantallaPermiteSalir()) e.Cancel = true;
     }
 
     // ---------- Barra inferior ----------

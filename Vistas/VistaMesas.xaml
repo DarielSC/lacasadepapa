@@ -1,9 +1,26 @@
 <UserControl x:Class="lacasadepapa.Vistas.VistaMesas"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-    <!-- Pantalla compleja: MVVM. Todo se enlaza a MesasViewModel; el code-behind solo maneja el foco. -->
+    <!-- Pantalla compleja: MVVM. Todo se enlaza a MesasViewModel (y a CapturaViewModel en el panel de captura);
+         el code-behind solo maneja el foco, el escáner y la pregunta antes de salir de una captura. -->
     <UserControl.Resources>
         <BooleanToVisibilityConverter x:Key="BoolAVisible"/>
+
+        <!-- Botón de producto en la captura (por categoría o resultado del buscador) -->
+        <DataTemplate x:Key="PlantillaProducto">
+            <Button Style="{StaticResource BotonProducto}" Command="{Binding AgregarCommand}" ToolTip="{Binding Nombre}">
+                <StackPanel>
+                    <TextBlock Text="{Binding Nombre}" FontSize="17" FontWeight="SemiBold" TextAlignment="Center"
+                               TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="46"/>
+                    <TextBlock Text="{Binding PrecioTexto}" FontSize="16" TextAlignment="Center" Margin="0,4,0,0"
+                               Foreground="{StaticResource BrushTextoSuave}"/>
+                </StackPanel>
+            </Button>
+        </DataTemplate>
+
+        <ItemsPanelTemplate x:Key="PanelEnFila">
+            <WrapPanel/>
+        </ItemsPanelTemplate>
     </UserControl.Resources>
 
     <Grid>
@@ -106,8 +123,12 @@
                                Style="{StaticResource TextoVacio}"
                                Visibility="{Binding MostrarVacioMesas, Converter={StaticResource BoolAVisible}}"/>
 
+                    <!-- Sin búsqueda por texto: un escaneo no debe saltar a otra mesa.
+                         Los eventos Preview preguntan por la comanda en curso antes de cambiar de mesa. -->
                     <ListBox ItemsSource="{Binding Mesas}" SelectedItem="{Binding MesaSeleccionada}"
-                             ItemContainerStyle="{StaticResource TarjetaMesa}"
+                             ItemContainerStyle="{StaticResource TarjetaMesa}" IsTextSearchEnabled="False"
+                             PreviewMouseLeftButtonDown="ListaMesas_PreviewMouseLeftButtonDown"
+                             PreviewKeyDown="ListaMesas_PreviewKeyDown"
                              Background="Transparent" BorderThickness="0"
                              ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                         <ListBox.ItemTemplate>
@@ -143,7 +164,7 @@
                 <TextBlock Text="{Binding TextoVacioDetalle}" Style="{StaticResource TextoVacio}"
                            Visibility="{Binding MostrarVacioDetalle, Converter={StaticResource BoolAVisible}}"/>
 
-                <DockPanel Visibility="{Binding HaySeleccion, Converter={StaticResource BoolAVisible}}">
+                <DockPanel Visibility="{Binding MostrarDetalle, Converter={StaticResource BoolAVisible}}">
                     <StackPanel DockPanel.Dock="Top" Margin="0,0,0,16">
                         <TextBlock Text="{Binding MesaSeleccionada.Nombre}" Style="{StaticResource TituloSeccion}"/>
                         <TextBlock FontSize="18" Foreground="{StaticResource BrushTextoSuave}" Margin="0,4,0,0">
@@ -198,6 +219,7 @@
                                                 <Grid.ColumnDefinitions>
                                                     <ColumnDefinition Width="*"/>
                                                     <ColumnDefinition Width="Auto"/>
+                                                    <ColumnDefinition Width="Auto"/>
                                                 </Grid.ColumnDefinitions>
                                                 <StackPanel Orientation="Horizontal">
                                                     <TextBlock Text="{Binding Nombre}" FontSize="22" FontWeight="Bold"
@@ -210,10 +232,30 @@
                                                     </Border>
                                                 </StackPanel>
                                                 <TextBlock Grid.Column="1" Text="{Binding TotalTexto}" FontSize="22"
-                                                           FontWeight="SemiBold" Foreground="{StaticResource BrushTexto}"/>
+                                                           FontWeight="SemiBold" Foreground="{StaticResource BrushTexto}"
+                                                           VerticalAlignment="Center"/>
+                                                <Button Grid.Column="2" Content="Capturar" Style="{StaticResource BotonPrincipal}"
+                                                        Width="140" Height="44" Margin="16,0,0,0"
+                                                        Command="{Binding CapturarCommand}"
+                                                        Visibility="{Binding PuedeCapturar, Converter={StaticResource BoolAVisible}}"/>
                                             </Grid>
 
-                                            <ItemsControl ItemsSource="{Binding Consumos}" Margin="0,8,0,0"/>
+                                            <ItemsControl ItemsSource="{Binding Consumos}" Margin="0,8,0,0">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <Grid Margin="0,2">
+                                                            <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="*"/>
+                                                                <ColumnDefinition Width="Auto"/>
+                                                            </Grid.ColumnDefinitions>
+                                                            <TextBlock Text="{Binding Descripcion}" FontSize="17"
+                                                                       Foreground="{StaticResource BrushTexto}" TextTrimming="CharacterEllipsis"/>
+                                                            <TextBlock Grid.Column="1" Text="{Binding SubtotalTexto}" FontSize="17" Margin="12,0,0,0"
+                                                                       Foreground="{StaticResource BrushTextoSuave}"/>
+                                                        </Grid>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
                                             <TextBlock Text="Sin consumos todavía" FontSize="16" FontStyle="Italic"
                                                        Foreground="{StaticResource BrushTextoSuave}" Margin="0,4,0,0"
                                                        Visibility="{Binding SinConsumos, Converter={StaticResource BoolAVisible}}"/>
@@ -224,6 +266,155 @@
                         </ItemsControl>
                     </ScrollViewer>
                 </DockPanel>
+
+                <!-- CAPTURA DE COMANDA: reemplaza el detalle mientras se captura una cuenta -->
+                <Grid Visibility="{Binding EnCaptura, Converter={StaticResource BoolAVisible}}"
+                      IsVisibleChanged="PanelCaptura_IsVisibleChanged">
+                    <DockPanel DataContext="{Binding CapturaActual}">
+                        <!-- Encabezado: mesa y cuenta bien visibles -->
+                        <Grid DockPanel.Dock="Top" Margin="0,0,0,12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Text="Capturando comanda" FontSize="16" FontWeight="SemiBold"
+                                           Foreground="{StaticResource BrushTextoSuave}"/>
+                                <TextBlock Style="{StaticResource TituloSeccion}" FontSize="32">
+                                    <Run Text="{Binding MesaNombre, Mode=OneWay}"/>
+                                    <Run Text=" · " Foreground="{StaticResource BrushTextoSuave}"/>
+                                    <Run Text="{Binding CuentaNombre, Mode=OneWay}" Foreground="{StaticResource BrushTexto}"/>
+                                </TextBlock>
+                            </StackPanel>
+                            <Button Grid.Column="1" Content="Listo" Style="{StaticResource BotonSecundarioGrande}"
+                                    Width="160" VerticalAlignment="Center" Margin="16,0,0,0"
+                                    Command="{Binding ListoCommand}"/>
+                        </Grid>
+
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="20"/>
+                                <ColumnDefinition Width="360"/>
+                            </Grid.ColumnDefinitions>
+
+                            <!-- Productos: buscador, pestañas de categoría y botones -->
+                            <DockPanel Grid.Column="0">
+                                <TextBlock DockPanel.Dock="Top" Text="Buscar producto (Enter agrega el resaltado)"
+                                           Style="{StaticResource TextoEtiqueta}" Margin="0,0,0,6"/>
+                                <TextBox x:Name="txtBuscar" DockPanel.Dock="Top" Style="{StaticResource CampoTexto}" Height="52"
+                                         MaxLength="60" Text="{Binding Busqueda, UpdateSourceTrigger=PropertyChanged}"
+                                         PreviewKeyDown="TxtBuscar_PreviewKeyDown">
+                                    <TextBox.InputBindings>
+                                        <KeyBinding Key="Enter" Command="{Binding AgregarBusquedaCommand}"/>
+                                        <KeyBinding Key="Escape" Command="{Binding LimpiarBusquedaCommand}"/>
+                                    </TextBox.InputBindings>
+                                </TextBox>
+
+                                <ListBox DockPanel.Dock="Top" Margin="0,12,0,4" ItemsSource="{Binding Categorias}"
+                                         SelectedItem="{Binding CategoriaSeleccionada}" DisplayMemberPath="Nombre"
+                                         ItemContainerStyle="{StaticResource PestanaCategoria}" ItemsPanel="{StaticResource PanelEnFila}"
+                                         Background="Transparent" BorderThickness="0" Focusable="False" IsTextSearchEnabled="False"
+                                         ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                         Visibility="{Binding MostrarCategorias, Converter={StaticResource BoolAVisible}}"/>
+
+                                <Grid Margin="0,8,0,0">
+                                    <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False"
+                                                  Visibility="{Binding MostrarCategorias, Converter={StaticResource BoolAVisible}}">
+                                        <ItemsControl ItemsSource="{Binding CategoriaSeleccionada.Productos}" Focusable="False"
+                                                      ItemTemplate="{StaticResource PlantillaProducto}"
+                                                      ItemsPanel="{StaticResource PanelEnFila}"/>
+                                    </ScrollViewer>
+                                    <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False"
+                                                  Visibility="{Binding HayBusqueda, Converter={StaticResource BoolAVisible}}">
+                                        <ItemsControl ItemsSource="{Binding Resultados}" Focusable="False"
+                                                      ItemTemplate="{StaticResource PlantillaProducto}"
+                                                      ItemsPanel="{StaticResource PanelEnFila}"/>
+                                    </ScrollViewer>
+
+                                    <TextBlock Text="Ningún producto coincide con la búsqueda." Style="{StaticResource TextoVacio}"
+                                               Visibility="{Binding SinResultados, Converter={StaticResource BoolAVisible}}"/>
+                                    <TextBlock Text="Cargando productos…" Style="{StaticResource TextoVacio}"
+                                               Visibility="{Binding Cargando, Converter={StaticResource BoolAVisible}}"/>
+                                    <TextBlock Text="No hay productos activos.&#10;El dueño los da de alta en la pestaña Productos."
+                                               Style="{StaticResource TextoVacio}"
+                                               Visibility="{Binding SinProductos, Converter={StaticResource BoolAVisible}}"/>
+                                </Grid>
+                            </DockPanel>
+
+                            <!-- Comanda en curso (en memoria hasta confirmar) -->
+                            <Border Grid.Column="2" Style="{StaticResource TarjetaCuenta}" Margin="0" Padding="16">
+                                <DockPanel>
+                                    <TextBlock DockPanel.Dock="Top" Text="Comanda" Style="{StaticResource TituloSeccion}"
+                                               FontSize="24" Margin="0,0,0,12"/>
+
+                                    <StackPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
+                                        <Border BorderBrush="{StaticResource BrushBorde}" BorderThickness="0,2,0,0" Padding="0,10,0,0">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+                                                <StackPanel VerticalAlignment="Center">
+                                                    <TextBlock Text="Total" FontSize="22" FontWeight="Bold"
+                                                               Foreground="{StaticResource BrushTexto}"/>
+                                                    <TextBlock Text="{Binding PiezasTexto}" FontSize="15"
+                                                               Foreground="{StaticResource BrushTextoSuave}"/>
+                                                </StackPanel>
+                                                <TextBlock Grid.Column="1" Text="{Binding TotalTexto}" FontSize="30" FontWeight="Bold"
+                                                           Foreground="{StaticResource BrushTexto}" VerticalAlignment="Center"/>
+                                            </Grid>
+                                        </Border>
+                                        <Button Content="Confirmar comanda" Style="{StaticResource BotonGrande}" Margin="0,12,0,0"
+                                                Command="{Binding ConfirmarCommand}"/>
+                                        <Button Content="Descartar" Style="{StaticResource BotonSecundarioGrande}" Margin="0,10,0,0"
+                                                Command="{Binding DescartarCommand}"/>
+                                    </StackPanel>
+
+                                    <Grid>
+                                        <TextBlock Text="Toca un producto, búscalo por nombre o escanéalo."
+                                                   Style="{StaticResource TextoVacio}" FontSize="18" Margin="8"
+                                                   Visibility="{Binding ComandaVacia, Converter={StaticResource BoolAVisible}}"/>
+                                        <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+                                            <ItemsControl ItemsSource="{Binding Lineas}" Focusable="False">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <Grid Margin="0,0,0,12">
+                                                            <Grid.RowDefinitions>
+                                                                <RowDefinition Height="Auto"/>
+                                                                <RowDefinition Height="Auto"/>
+                                                            </Grid.RowDefinitions>
+                                                            <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="*"/>
+                                                                <ColumnDefinition Width="Auto"/>
+                                                            </Grid.ColumnDefinitions>
+                                                            <TextBlock Text="{Binding Nombre}" FontSize="18" FontWeight="SemiBold"
+                                                                       Foreground="{StaticResource BrushTexto}" TextWrapping="Wrap"/>
+                                                            <TextBlock Grid.Column="1" Text="{Binding SubtotalTexto}" FontSize="18"
+                                                                       FontWeight="SemiBold" Margin="12,0,0,0"
+                                                                       Foreground="{StaticResource BrushTexto}"/>
+                                                            <TextBlock Grid.Row="1" Text="{Binding PrecioTexto}" FontSize="15"
+                                                                       VerticalAlignment="Center" Foreground="{StaticResource BrushTextoSuave}"/>
+                                                            <StackPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal" Margin="12,4,0,0">
+                                                                <Button Content="−" Style="{StaticResource BotonCantidad}"
+                                                                        Command="{Binding MenosCommand}" ToolTip="Quitar uno"/>
+                                                                <TextBlock Text="{Binding Cantidad}" Width="44" FontSize="20" FontWeight="Bold"
+                                                                           TextAlignment="Center" VerticalAlignment="Center"
+                                                                           Foreground="{StaticResource BrushTexto}"/>
+                                                                <Button Content="+" Style="{StaticResource BotonCantidad}"
+                                                                        Command="{Binding MasCommand}" ToolTip="Agregar uno"/>
+                                                            </StackPanel>
+                                                        </Grid>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </ScrollViewer>
+                                    </Grid>
+                                </DockPanel>
+                            </Border>
+                        </Grid>
+                    </DockPanel>
+                </Grid>
             </Grid>
         </Border>
     </Grid>

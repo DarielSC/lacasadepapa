@@ -36,6 +36,35 @@ public class DatoProducto
         return filas.ToList();
     }
 
+    /// <summary>Productos activos para la captura de comandas, por categoría y nombre.</summary>
+    public async Task<List<Producto>> ListarActivosAsync()
+    {
+        await using var conn = _db.ObtenerConexion();
+        var filas = await conn.QueryAsync<Producto>(@"
+            SELECT p.id, p.codigo_barras, p.nombre, p.categoria_id, c.nombre AS categoria_nombre,
+                   p.precio_venta, p.costo, p.activo
+            FROM productos p
+            JOIN categorias c ON c.id = p.categoria_id
+            WHERE p.activo = 1
+            ORDER BY c.nombre, p.nombre");
+        return filas.ToList();
+    }
+
+    /// <summary>
+    /// Producto con ese código de barras, activo o no (para poder decir "existe pero está inactivo").
+    /// Null si ningún producto lo tiene.
+    /// </summary>
+    public async Task<Producto?> BuscarPorCodigoAsync(string codigo)
+    {
+        await using var conn = _db.ObtenerConexion();
+        return await conn.QueryFirstOrDefaultAsync<Producto>(@"
+            SELECT p.id, p.codigo_barras, p.nombre, p.categoria_id, c.nombre AS categoria_nombre,
+                   p.precio_venta, p.costo, p.activo
+            FROM productos p
+            JOIN categorias c ON c.id = p.categoria_id
+            WHERE p.codigo_barras = @codigo", new { codigo = codigo.Trim() });
+    }
+
     public async Task<List<string>> ListarCategoriasAsync()
     {
         await using var conn = _db.ObtenerConexion();

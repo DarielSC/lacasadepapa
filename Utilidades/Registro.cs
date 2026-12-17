@@ -26,10 +26,25 @@ public static class Registro
             .AppendLine(new string('-', 80))
             .ToString();
 
+        Escribir($"errores_{ahora:yyyy-MM-dd}.log", texto);
+    }
+
+    /// <summary>
+    /// Nota informativa (no es un error) en avisos_AAAA-MM-DD.log. Hoy solo la usa el escáner,
+    /// para ver las pausas medidas entre teclas y ajustar el umbral.
+    /// </summary>
+    public static void Aviso(string contexto, string mensaje)
+    {
+        var ahora = DateTime.Now;
+        Escribir($"avisos_{ahora:yyyy-MM-dd}.log", $"[{ahora:yyyy-MM-dd HH:mm:ss}] {contexto}: {mensaje}{Environment.NewLine}");
+    }
+
+    private static void Escribir(string archivo, string texto)
+    {
         try
         {
             Directory.CreateDirectory(Carpeta);
-            var ruta = Path.Combine(Carpeta, $"errores_{ahora:yyyy-MM-dd}.log");
+            var ruta = Path.Combine(Carpeta, archivo);
             lock (Candado)
             {
                 File.AppendAllText(ruta, texto, Encoding.UTF8);

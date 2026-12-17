@@ -13,10 +13,12 @@ public sealed class ContenedorDatos
         Productos = new DatoProducto(db);
         Mesas = new DatoMesa(db);
         Cuentas = new DatoCuenta(db);
+        Consumos = new DatoConsumo(db);
     }
 
     public DatoUsuario Usuarios { get; }
     public DatoProducto Productos { get; }
     public DatoMesa Mesas { get; }
     public DatoCuenta Cuentas { get; }
+    public DatoConsumo Consumos { get; }
 }

@@ -1,4 +1,4 @@
-using System.Collections.ObjectModel;
+﻿using System.Collections.ObjectModel;
 using lacasadepapa.Datos;
 using lacasadepapa.Utilidades;
 
@@ -6,16 +6,20 @@ namespace lacasadepapa.ViewModels;
 
 /// <summary>
 /// Pantalla de Mesas: lista de mesas abiertas (izquierda) y cuentas de la mesa seleccionada (derecha).
-/// Abre mesas con su primera cuenta, agrega cuentas y cierra mesas. Las reglas viven en DatoMesa/DatoCuenta;
+/// Abre mesas con su primera cuenta, agrega cuentas, cierra mesas y abre la captura de comanda de una cuenta
+/// (CapturaViewModel reemplaza el detalle en el panel derecho). Las reglas viven en las clases Dato*;
 /// aquí solo se coordina la pantalla, se muestran los mensajes y se registran los errores.
 /// </summary>
 public sealed class MesasViewModel : BaseViewModel
 {
     private readonly DatoMesa _datoMesa;
     private readonly DatoCuenta _datoCuenta;
+    private readonly DatoProducto _datoProducto;
+    private readonly DatoConsumo _datoConsumo;
     private readonly IDialogos _dialogos;
 
     private MesaTarjetaViewModel? _mesaSeleccionada;
+    private CapturaViewModel? _capturaActual;
     private bool _formularioAbrirVisible;
     private string _nombreMesaNueva = "";
     private string _nombreCuentaNueva = "";
@@ -30,10 +34,13 @@ public sealed class MesasViewModel : BaseViewModel
     /// <summary>True mientras se reconstruye la lista: los cambios de selección no vienen del usuario.</summary>
     private bool _recargando;
 
-    public MesasViewModel(DatoMesa datoMesa, DatoCuenta datoCuenta, IDialogos dialogos)
+    public MesasViewModel(DatoMesa datoMesa, DatoCuenta datoCuenta, DatoProducto datoProducto,
+        DatoConsumo datoConsumo, IDialogos dialogos)
     {
         _datoMesa = datoMesa;
         _datoCuenta = datoCuenta;
+        _datoProducto = datoProducto;
+        _datoConsumo = datoConsumo;
         _dialogos = dialogos;
 
         RecargarCommand = new ComandoAsync(
@@ -64,8 +71,11 @@ public sealed class MesasViewModel : BaseViewModel
         {
             if (!SetProperty(ref _mesaSeleccionada, value)) return;
             if (!_recargando) NombreCuentaAgregar = "";   // otra mesa: no arrastrar lo escrito
+            // La vista ya preguntó si se descarta la comanda (PuedeSalirDeCaptura); al recargar la misma mesa, sigue
+            if (CapturaActual is { } captura && value?.Id != captura.MesaId) CerrarCaptura();
             OnPropertyChanged(nameof(HaySeleccion));
             OnPropertyChanged(nameof(MostrarVacioDetalle));
+            OnPropertyChanged(nameof(MostrarDetalle));
             ActualizarComandos();
             _ = CargarCuentasAsync(value);
         }
@@ -77,6 +87,21 @@ public sealed class MesasViewModel : BaseViewModel
     /// <summary>Texto "no hay mesas" en la columna izquierda (se oculta mientras se llena el formulario).</summary>
     public bool MostrarVacioMesas => !HayMesas && !FormularioAbrirVisible;
     public bool MostrarVacioDetalle => !HaySeleccion;
+
+    /// <summary>Captura de comanda abierta (reemplaza el detalle de la mesa). Null si no se está capturando.</summary>
+    public CapturaViewModel? CapturaActual
+    {
+        get => _capturaActual;
+        private set
+        {
+            if (!SetProperty(ref _capturaActual, value)) return;
+            OnPropertyChanged(nameof(EnCaptura));
+            OnPropertyChanged(nameof(MostrarDetalle));
+        }
+    }
+
+    public bool EnCaptura => CapturaActual is not null;
+    public bool MostrarDetalle => HaySeleccion && !EnCaptura;
 
     public string TextoVacioDetalle => HayMesas
         ? "Elige una mesa de la izquierda para ver sus cuentas."
@@ -149,6 +174,8 @@ public sealed class MesasViewModel : BaseViewModel
 
     private void MostrarAbrirMesa()
     {
+        // Abrir otra mesa saca de la captura: primero se pregunta por la comanda en curso
+        if (!PuedeSalirDeCaptura()) return;
         NombreMesaNueva = "";
         NombreCuentaNueva = "";
         Mensaje = "";
@@ -197,6 +224,79 @@ public sealed class MesasViewModel : BaseViewModel
     });
 
     // =====================================================================
+    // Captura de comanda
+    // =====================================================================
+
+    /// <summary>Botón "Capturar" de una cuenta abierta: el panel derecho pasa a la captura de esa cuenta.</summary>
+    private void AbrirCaptura(CuentaViewModel cuenta)
+    {
+        if (Ocupado || EnCaptura || MesaSeleccionada is not { } mesa || !cuenta.PuedeCapturar) return;
+
+        Mensaje = "";
+        CapturaActual = new CapturaViewModel(mesa.Id, mesa.Nombre, cuenta.Id, cuenta.Nombre,
+            _datoProducto, _datoConsumo, _dialogos,
+            avisar: MostrarMensaje,
+            alConfirmar: TerminarCapturaAsync,
+            alSalir: () => { CerrarCaptura(); _ = RecargarTrasCapturaAsync(null); });
+        _ = CapturaActual.CargarAsync();
+    }
+
+    /// <summary>
+    /// Antes de salir de la captura (otra mesa, abrir mesa, otra pestaña, cerrar sesión o salir).
+    /// Si hay comanda sin confirmar pregunta si se descarta. Devuelve true si se puede salir (y cierra la captura).
+    /// </summary>
+    public bool PuedeSalirDeCaptura()
+    {
+        if (CapturaActual is not { } captura) return true;
+        if (!captura.PuedeDescartar()) return false;
+        CerrarCaptura();
+        return true;
+    }
+
+    /// <summary>La vista detectó un escaneo. Con la captura cerrada se ignora sin avisar.</summary>
+    public void EscaneoRecibido(string codigo)
+    {
+        if (CapturaActual is { } captura) _ = captura.AgregarPorCodigoAsync(codigo);
+    }
+
+    private void CerrarCaptura()
+    {
+        CapturaActual?.Cerrar();
+        CapturaActual = null;
+    }
+
+    /// <summary>Comanda confirmada: regresar al detalle de la mesa con el total actualizado y el mensaje verde.</summary>
+    private async Task TerminarCapturaAsync(string mensajeExito)
+    {
+        CerrarCaptura();
+        await RecargarTrasCapturaAsync(mensajeExito);
+    }
+
+    private async Task RecargarTrasCapturaAsync(string? mensajeExito)
+    {
+        try
+        {
+            await RecargarAsync(MesaSeleccionada?.Id);
+            if (mensajeExito is not null) Exito(mensajeExito);
+        }
+        catch (Exception ex)
+        {
+            Registro.Error("Mesas: recargar después de la captura", ex);
+            Error(mensajeExito is null
+                ? "No se pudo actualizar la mesa. Revisa la conexión con la base de datos y pulsa «Recargar»."
+                : "La comanda se guardó, pero no se pudo actualizar la pantalla. Pulsa «Recargar».");
+        }
+    }
+
+    /// <summary>Mensajes de la captura en la misma franja. Texto vacío = limpiar la franja.</summary>
+    private void MostrarMensaje(string texto, bool esError)
+    {
+        if (texto.Length == 0) Mensaje = "";
+        else if (esError) Error(texto);
+        else Exito(texto);
+    }
+
+    // =====================================================================
     // Carga de datos
     // =====================================================================
 
@@ -240,8 +340,11 @@ public sealed class MesasViewModel : BaseViewModel
         try
         {
             var cuentas = await _datoCuenta.ListarPorMesaAsync(mesa.Id);
+            var consumos = await _datoConsumo.ListarActivosPorMesaAsync(mesa.Id);
             if (version != _versionCuentas) return;   // ya se eligió otra mesa
-            foreach (var c in cuentas) Cuentas.Add(new CuentaViewModel(c));
+
+            var porCuenta = consumos.ToLookup(c => c.CuentaId);
+            foreach (var c in cuentas) Cuentas.Add(new CuentaViewModel(c, porCuenta[c.Id], AbrirCaptura));
         }
         catch (Exception ex)
         {

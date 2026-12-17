@@ -40,7 +40,11 @@ Sql/           01_esquema_lacasadepapa.sql, 02_datos_ejemplo_lacasadepapa.sql, p
   - `Datos/ApoyoDatos`: `LimpiarNombre` (trim + máx. 60), `ExigirUsuarioActivoAsync`, `RegistrarBitacoraAsync` (corta el detalle a 500).
   - `Utilidades/TextoBusqueda.Normalizar`: buscadores sin acentos ni mayúsculas ("Café" = "cafe").
   - `Vistas/VistaPendiente`: marcador para pestañas aún no construidas.
-- `appsettings.ejemplo.json` sí va en git: plantilla para crear `appsettings.json`.
+  - `Vistas/IConfirmaSalida`: una pantalla con trabajo sin guardar; `MainWindow` le pregunta antes de cambiar de pestaña, cerrar sesión o salir.
+  - `Utilidades/DetectorEscaner`: distingue escaneo de tecleo por la velocidad entre teclas (sin WPF).
+  - `ViewModels/Formato`: `Dinero` (es-MX) y `Piezas` ("1 producto" / "3 productos").
+- `appsettings.ejemplo.json` sí va en git: plantilla para crear `appsettings.json` (`ConnectionStrings:Default` y, opcional, `Escaner:UmbralMs`).
+- `Registro.Aviso` escribe notas que no son errores en `Logs/avisos_AAAA-MM-DD.log` (hoy, las pausas medidas del escáner).
 - `Sql/pruebas_mesas.sql` es **solo para pruebas en desarrollo, nunca en producción**: crea la mesa "Prueba SQL" y prueba a mano consumo activo, cancelación con motivo y cuenta cerrada con pago (todo marcado `[PRUEBA SQL]`).
 - **Una sola `MainWindow`** con un `ContentControl` que cambia UserControls (no Pages). Barra superior con pestañas (RadioButtons): Mesas, Productos, Resumen del día, Usuarios. Según el rol se ocultan pestañas.
 - El login es una `Window` que se muestra con `ShowDialog`. "Cerrar sesión" vuelve al login (ciclo en `App.xaml.cs`).
@@ -63,6 +67,7 @@ Esquema en `Sql/01_esquema_lacasadepapa.sql` (leerlo antes de tocar datos). Tabl
   - usuarios: `crear_usuario`, `cambiar_pin`, `activar_usuario`, `desactivar_usuario`, `bloqueo_pin`
   - productos: `crear_categoria`, `crear_producto`, `editar_producto`, `cambiar_precio`, `cambiar_costo`
   - mesas: `abrir_mesa`, `agregar_cuenta`, `cerrar_cuenta_vacia`, `cerrar_mesa`
+  - consumos: `capturar_consumos` (entidad `cuentas`; detalle con mesa, cuenta, "2× Cerveza, 1× Tacos" y total)
   - Propuestos en `pruebas_mesas.sql`, aún sin código: `cancelar_consumo`, `cobrar_cuenta` (usar estos al programar esas funciones o cambiar también el script).
 - **Día de operación:** el corte es a las 23:00. Solo define cuándo corta el día, **no** la hora de cierre del negocio.
 - **Transacciones:** toda operación que toque varias tablas va en una transacción (Dapper en las clases `Dato*`; a futuro se pueden pasar a procedimientos almacenados).
@@ -79,6 +84,24 @@ Esquema en `Sql/01_esquema_lacasadepapa.sql` (leerlo antes de tocar datos). Tabl
 - Cuenta `cerrada` = pagada. En el detalle de la mesa se ven atenuadas con la etiqueta "Pagada", después de las abiertas.
 - Total de la mesa = consumos activos de sus cuentas no canceladas (no baja al cobrar una cuenta).
 - Los nombres de mesa y cuenta siguen la intercalación de la BD: "Mesa 1", "mesa 1" y "Mésa 1" chocan.
+
+## Captura de comandas
+- En el detalle de la mesa, cada cuenta abierta tiene "Capturar": el panel derecho pasa a la captura de esa cuenta (la lista de mesas sigue a la izquierda). "Listo" regresa al detalle. Cajero y dueño pueden capturar.
+- Se agrega por botón (pestañas de categoría, solo productos activos), buscador (sin acentos ni mayúsculas; Enter agrega el resaltado o el primero; flechas cambian el resaltado; Esc limpia) o escáner.
+- Cada clic o escaneo suma 1; si el producto ya está en la comanda en curso, sube su cantidad. Cantidades enteras, máximo 999 por renglón.
+- La comanda en curso vive **en memoria** y se corrige libremente con + y − (− en 1 quita el renglón). Solo "Confirmar comanda" guarda, en una transacción (`DatoConsumo.ConfirmarComandaAsync`): bloquea mesa y cuenta (`FOR UPDATE`, mismo orden que cerrar mesa), exige que sigan abiertas, copia precio y costo actuales, y escribe `capturar_consumos` en la bitácora.
+- **Un renglón por producto por comanda confirmada.** Si después se confirma otra comanda con el mismo producto, va en otro renglón (conserva hora y usuario de cada captura).
+- Si un producto se desactivó antes de confirmar: no se guarda nada y se avisa. Si **cambió el precio** antes de confirmar: no se guarda nada, se avisa y la comanda se actualiza al precio nuevo para revisar el total y volver a confirmar.
+- Confirmar y Descartar se deshabilitan con la comanda vacía; Confirmar se bloquea mientras guarda (doble clic no guarda dos veces). Al guardar: mensaje verde "Comanda guardada: 3 productos, $180.00." y regresa al detalle con el total actualizado.
+- Ya confirmado, un consumo **no se modifica** en la captura: corregirlo es "cancelar consumo" (motivo + PIN del dueño), siguiente paso.
+- Salir con comanda sin confirmar (Listo, otra mesa, abrir mesa, otra pestaña, cerrar sesión, cerrar la ventana) pregunta si se descarta.
+- Sin notas por consumo: la cocina usa la comanda en papel.
+
+### Escáner (Steren en modo teclado)
+- `VistaMesas` escucha `PreviewTextInput`/`PreviewKeyDown` de la **ventana** mientras la pantalla de Mesas está cargada (en Productos el escáner escribe en su campo como siempre).
+- Es escaneo si 4+ caracteres llegan con ≤ `UmbralMs` entre cada uno y el Enter igual de rápido. Predeterminado 30 ms; se ajusta en `appsettings.json` → `"Escaner": { "UmbralMs": 30 }` (5 a 200) sin recompilar. Cada escaneo detectado, y cada probable intento no detectado, deja una línea con las pausas medidas en `Logs/avisos_*.log`.
+- El Enter de un escaneo **siempre se consume** (no pulsa el botón enfocado ni dispara "Agregar cuenta") y el campo con foco recupera el texto que tenía antes de la ráfaga.
+- Con la captura abierta: código de producto activo suma 1; si no existe o está inactivo, mensaje en la franja y no agrega nada. Con la captura cerrada, el escaneo se ignora en silencio.
 
 ## Roles (Fase 1)
 - **Cajero:** abre mesas y cuentas, captura comandas, mueve consumos, cobra. Solo ve la pestaña Mesas.
@@ -109,7 +132,8 @@ Los colores viven en `Recursos/Colores.xaml` y los estilos (BotonNavegacion, Bot
 ## Estado actual
 - **Hecho y probado en la máquina de Dariel:** login (incluye creación del primer dueño y bloqueo por intentos), marco principal con pestañas, pantalla de Usuarios (crear cajero, cambiar PIN, activar/desactivar). El aviso "No puedes desactivarte a ti mismo" ya sale antes del diálogo de confirmación. Pantalla de Productos y `ContenedorDatos`. Pantalla de Mesas paso 1 (MVVM: `ViewModels/MesasViewModel`, `Datos/DatoMesa` y `DatoCuenta`): lista de mesas abiertas, abrir mesa con primera cuenta, agregar cuentas, cerrar mesa.
 - **Script de pruebas** `Sql/pruebas_mesas.sql` creado para probar a mano el cierre de mesas antes de que existan captura, cancelación y cobro.
-- **Siguiente:** captura de consumos (por botón, buscador y escáner), mover y cancelar consumos (en la pantalla de Mesas), cobro, resumen del día, respaldo a USB con verificación.
+- **Hecho, falta probar a mano:** captura de comandas (rama `fase1-captura`): botón "Capturar" por cuenta, panel de captura (categorías, buscador, escáner, comanda con + y −), confirmar en una transacción, consumos confirmados visibles en el detalle de cada cuenta, pregunta antes de salir con comanda sin confirmar. El escáner físico aún no se ha probado: calibrar el umbral con el Steren real.
+- **Siguiente:** probar la captura a mano; luego mover y cancelar consumos (en la pantalla de Mesas), cobro, resumen del día, respaldo a USB con verificación.
 - **Cosmético pendiente:** estilizar el ComboBox del login, agrandar el texto de introducción, el panel derecho de Usuarios requiere scroll.
 - Por verificar: que el cajero solo vea Mesas, que la bitácora registre, y el prefijo `pbkdf2$` de los PIN.
 
@@ -120,8 +144,7 @@ Los colores viven en `Recursos/Colores.xaml` y los estilos (BotonNavegacion, Bot
 - Si el cajero ve o no el Resumen del día (hoy: no).
 - Procedimiento escrito del dueño si MySQL no arranca.
 - Pedidos desde el celular: clientes o meseros.
-- Captura de consumos: ¿el cajero escribe el número de comanda en papel (`folio_comanda`, opcional en el esquema)?
-- Captura de consumos: si se captura dos veces el mismo producto en una cuenta, ¿se suma al renglón existente o va en otro renglón? (Recomendación: otro renglón, para conservar la hora y el usuario de cada captura y poder cancelar solo uno; sin decidir.)
+- Captura de consumos: ¿el cajero escribe el número de comanda en papel (`folio_comanda`, opcional en el esquema)? Hoy no se captura.
 
 ## Seguridad
 - `root` / `root1234` en `appsettings.json` es **solo para desarrollo**. En producción: usuario limitado `lacasadepapa_app` con SELECT/INSERT/UPDATE/EXECUTE y contraseña fuerte para root.
