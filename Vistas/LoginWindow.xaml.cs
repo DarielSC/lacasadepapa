@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Controls;
@@ -44,8 +43,8 @@ public partial class LoginWindow : Window
         }
         catch (Exception ex)
         {
-            Debug.WriteLine(ex);
-            txtDetalleConexion.Text = "Detalle técnico: " + ex.Message;
+            Registro.Error("Login: cargar usuarios", ex);
+            txtDetalleConexion.Text = "El detalle técnico quedó guardado en la carpeta Logs.";
             MostrarModo(Modo.SinConexion);
         }
     }
@@ -120,7 +119,7 @@ public partial class LoginWindow : Window
         }
         catch (Exception ex)
         {
-            Debug.WriteLine(ex);
+            Registro.Error("Login: validar PIN", ex);
             Mensaje("No se pudo verificar el PIN porque la base de datos no responde. Intenta de nuevo.");
         }
         finally
@@ -147,10 +146,14 @@ public partial class LoginWindow : Window
             await CargarAsync();
             Mensaje("Dueño creado. Ya puedes entrar con tu PIN.", esError: false);
         }
+        catch (ReglaNegocioException ex)
+        {
+            Mensaje(ex.Message);
+        }
         catch (Exception ex)
         {
-            Debug.WriteLine(ex);
-            Mensaje("No se pudo crear el dueño: " + ex.Message);
+            Registro.Error("Login: crear dueño", ex);
+            Mensaje("No se pudo crear el dueño porque la base de datos no responde. Intenta de nuevo.");
         }
         finally
         {

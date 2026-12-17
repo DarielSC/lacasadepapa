@@ -29,6 +29,7 @@ appsettings.*.json
 *.bak
 *.dump
 Respaldos/
+Logs/
 
 ## Sistema
 Thumbs.db

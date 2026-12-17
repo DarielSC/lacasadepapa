@@ -114,15 +114,28 @@ public class DatoUsuario
     /// <summary>Crea al dueño. Solo funciona mientras no exista ningún usuario.</summary>
     public async Task CrearDuenoAsync(string nombre, string pin)
     {
+        nombre = nombre.Trim();
+        ValidarNombre(nombre);
+        ValidarPin(pin);
         var hash = HashPin.Crear(pin);
+
         await using var conn = _db.ObtenerConexion();
+        await conn.OpenAsync();
+        await using var tx = await conn.BeginTransactionAsync();
+
         var filas = await conn.ExecuteAsync(
             "INSERT INTO usuarios (nombre, pin_hash, rol) " +
             "SELECT @nombre, @hash, 'dueno' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM usuarios)",
-            new { nombre, hash });
+            new { nombre, hash }, tx);
 
         if (filas == 0)
-            throw new InvalidOperationException("Ya existen usuarios. El dueño solo se crea en el primer uso.");
+            throw new ReglaNegocioException("Ya existen usuarios. El dueño solo se crea en el primer uso.");
+
+        // El propio dueño queda como autor: todavía no hay nadie más
+        var nuevoId = await conn.ExecuteScalarAsync<long>("SELECT LAST_INSERT_ID()", transaction: tx);
+        await RegistrarBitacoraAsync(conn, tx, (int)nuevoId, "crear_usuario", nuevoId,
+            $"Dueño creado en el primer uso: {nombre}");
+        await tx.CommitAsync();
     }
 
     // =====================================================================

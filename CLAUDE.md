@@ -30,7 +30,7 @@ Datos/         clases Dato* (DatoUsuario, DatoProducto...), DatabaseHelper, Cont
 Logica/        reglas de negocio
 Vistas/        Windows y UserControls (LoginWindow, VistaUsuarios, VistaProductos...)
 ViewModels/    solo para pantallas complejas
-Utilidades/    HashPin, SesionUsuario, ReglaNegocioException
+Utilidades/    HashPin, SesionUsuario, ReglaNegocioException, Registro
 Recursos/      Colores.xaml, Estilos.xaml
 Sql/           01_esquema_lacasadepapa.sql, 02_datos_ejemplo_lacasadepapa.sql
 ```
@@ -54,7 +54,7 @@ Esquema en `Sql/01_esquema_lacasadepapa.sql` (leerlo antes de tocar datos). Tabl
 - **Bitácora:** registrar acciones relevantes (altas, cambios de precio/costo con detalle, cancelaciones, cambios de PIN, activar/desactivar).
 - **Día de operación:** el corte es a las 23:00. Solo define cuándo corta el día, **no** la hora de cierre del negocio.
 - **Transacciones:** toda operación que toque varias tablas va en una transacción (Dapper en las clases `Dato*`; a futuro se pueden pasar a procedimientos almacenados).
-- **Errores:** nunca tragarse excepciones. Reglas de negocio → `ReglaNegocioException` (su mensaje se muestra al usuario). Cualquier otra excepción → mensaje genérico en UI y detalle en bitácora/log.
+- **Errores:** nunca tragarse excepciones. Reglas de negocio → `ReglaNegocioException` (su mensaje se muestra al usuario). Cualquier otra excepción → mensaje genérico en UI y detalle con `Registro.Error(contexto, ex)` (archivo diario en `Logs/` junto al ejecutable; no depende de MySQL). Nunca mostrar `ex.Message` salvo de `ReglaNegocioException`.
 - Validar reglas **antes** de pedir confirmaciones al usuario (ej.: "No puedes desactivarte a ti mismo" debe salir antes del diálogo "¿Desactivar a X?").
 
 ## Modelo de mesas y cuentas

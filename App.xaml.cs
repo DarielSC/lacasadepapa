@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Windows;
 using Dapper;
 using lacasadepapa.Datos;
+using lacasadepapa.Utilidades;
 using lacasadepapa.Vistas;
 
 namespace lacasadepapa;
@@ -26,7 +27,9 @@ public partial class App : Application
         }
         catch (Exception ex)
         {
-            MessageBox.Show("No se pudo leer la configuración de la base de datos.\n\n" + ex.Message,
+            Registro.Error("Inicio: leer appsettings.json", ex);
+            MessageBox.Show("No se pudo leer la configuración de la base de datos (appsettings.json).\n\n" +
+                            "El detalle quedó guardado en la carpeta Logs. Avisa a soporte.",
                 "La Casa de Papá", MessageBoxButton.OK, MessageBoxImage.Error);
             Shutdown();
             return;

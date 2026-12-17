@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Controls;
@@ -40,7 +39,7 @@ public partial class VistaUsuarios : UserControl
             try { await MostrarListaAsync(null); }
             catch (Exception ex)
             {
-                Debug.WriteLine(ex);
+                Registro.Error("Usuarios: cargar lista", ex);
                 Mensaje("No se pudo cargar la lista de usuarios. Revisa la conexión con la base de datos.");
             }
         };
@@ -160,7 +159,7 @@ public partial class VistaUsuarios : UserControl
         }
         catch (Exception ex)
         {
-            Debug.WriteLine(ex);
+            Registro.Error("Usuarios: " + mensajeExito, ex);
             Mensaje("No se pudo guardar el cambio. Revisa la conexión con la base de datos e intenta de nuevo.");
         }
         finally
