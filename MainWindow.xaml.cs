@@ -5,6 +5,7 @@ using System.Windows.Controls;
 using System.Windows.Threading;
 using lacasadepapa.Datos;
 using lacasadepapa.Utilidades;
+using lacasadepapa.ViewModels;
 using lacasadepapa.Vistas;
 
 namespace lacasadepapa;
@@ -60,7 +61,7 @@ public partial class MainWindow : Window
 
         AreaContenido.Content = clave switch
         {
-            "mesas" => new VistaPendiente("Mesas abiertas", "Aquí se abren mesas y cuentas, y se capturan las comandas."),
+            "mesas" => new VistaMesas(new MesasViewModel(_datos.Mesas, _datos.Cuentas, new DialogosWpf())),
             "productos" => new VistaProductos(_datos.Productos),
             "resumen" => new VistaPendiente("Resumen del día", "Ventas, efectivo, tarjeta, propinas y mesas abiertas. Corte a las 23:00."),
             "usuarios" => new VistaUsuarios(_datos.Usuarios),

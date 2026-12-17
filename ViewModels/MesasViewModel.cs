@@ -1,0 +1,313 @@
+using System.Collections.ObjectModel;
+using lacasadepapa.Datos;
+using lacasadepapa.Utilidades;
+
+namespace lacasadepapa.ViewModels;
+
+/// <summary>
+/// Pantalla de Mesas: lista de mesas abiertas (izquierda) y cuentas de la mesa seleccionada (derecha).
+/// Abre mesas con su primera cuenta, agrega cuentas y cierra mesas. Las reglas viven en DatoMesa/DatoCuenta;
+/// aquí solo se coordina la pantalla, se muestran los mensajes y se registran los errores.
+/// </summary>
+public sealed class MesasViewModel : BaseViewModel
+{
+    private readonly DatoMesa _datoMesa;
+    private readonly DatoCuenta _datoCuenta;
+    private readonly IDialogos _dialogos;
+
+    private MesaTarjetaViewModel? _mesaSeleccionada;
+    private bool _formularioAbrirVisible;
+    private string _nombreMesaNueva = "";
+    private string _nombreCuentaNueva = "";
+    private string _nombreCuentaAgregar = "";
+    private string _mensaje = "";
+    private bool _mensajeEsError;
+    private bool _ocupado;
+
+    /// <summary>Cada carga de cuentas lleva un número; si llega tarde una carga vieja, se descarta.</summary>
+    private int _versionCuentas;
+
+    /// <summary>True mientras se reconstruye la lista: los cambios de selección no vienen del usuario.</summary>
+    private bool _recargando;
+
+    public MesasViewModel(DatoMesa datoMesa, DatoCuenta datoCuenta, IDialogos dialogos)
+    {
+        _datoMesa = datoMesa;
+        _datoCuenta = datoCuenta;
+        _dialogos = dialogos;
+
+        RecargarCommand = new ComandoAsync(
+            () => EjecutarAsync("cargar las mesas", () => RecargarAsync(MesaSeleccionada?.Id)),
+            () => !Ocupado);
+        MostrarAbrirMesaCommand = new ComandoRelay(MostrarAbrirMesa, () => !Ocupado);
+        CancelarAbrirMesaCommand = new ComandoRelay(() => FormularioAbrirVisible = false);
+        AbrirMesaCommand = new ComandoAsync(AbrirMesaAsync,
+            () => !Ocupado && !string.IsNullOrWhiteSpace(NombreMesaNueva) && !string.IsNullOrWhiteSpace(NombreCuentaNueva));
+        AgregarCuentaCommand = new ComandoAsync(AgregarCuentaAsync,
+            () => !Ocupado && HaySeleccion && !string.IsNullOrWhiteSpace(NombreCuentaAgregar));
+        CerrarMesaCommand = new ComandoAsync(CerrarMesaAsync, () => !Ocupado && HaySeleccion);
+    }
+
+    private static int ActorId => SesionUsuario.Actual?.Id ?? 0;
+
+    // =====================================================================
+    // Estado para la vista
+    // =====================================================================
+
+    public ObservableCollection<MesaTarjetaViewModel> Mesas { get; } = [];
+    public ObservableCollection<CuentaViewModel> Cuentas { get; } = [];
+
+    public MesaTarjetaViewModel? MesaSeleccionada
+    {
+        get => _mesaSeleccionada;
+        set
+        {
+            if (!SetProperty(ref _mesaSeleccionada, value)) return;
+            if (!_recargando) NombreCuentaAgregar = "";   // otra mesa: no arrastrar lo escrito
+            OnPropertyChanged(nameof(HaySeleccion));
+            OnPropertyChanged(nameof(MostrarVacioDetalle));
+            ActualizarComandos();
+            _ = CargarCuentasAsync(value);
+        }
+    }
+
+    public bool HayMesas => Mesas.Count > 0;
+    public bool HaySeleccion => MesaSeleccionada is not null;
+
+    /// <summary>Texto "no hay mesas" en la columna izquierda (se oculta mientras se llena el formulario).</summary>
+    public bool MostrarVacioMesas => !HayMesas && !FormularioAbrirVisible;
+    public bool MostrarVacioDetalle => !HaySeleccion;
+
+    public string TextoVacioDetalle => HayMesas
+        ? "Elige una mesa de la izquierda para ver sus cuentas."
+        : "Cuando abras una mesa, aquí verás sus cuentas.";
+
+    public bool FormularioAbrirVisible
+    {
+        get => _formularioAbrirVisible;
+        set
+        {
+            if (!SetProperty(ref _formularioAbrirVisible, value)) return;
+            OnPropertyChanged(nameof(MostrarVacioMesas));
+        }
+    }
+
+    public string NombreMesaNueva
+    {
+        get => _nombreMesaNueva;
+        set { if (SetProperty(ref _nombreMesaNueva, value)) AbrirMesaCommand.Notificar(); }
+    }
+
+    public string NombreCuentaNueva
+    {
+        get => _nombreCuentaNueva;
+        set { if (SetProperty(ref _nombreCuentaNueva, value)) AbrirMesaCommand.Notificar(); }
+    }
+
+    public string NombreCuentaAgregar
+    {
+        get => _nombreCuentaAgregar;
+        set { if (SetProperty(ref _nombreCuentaAgregar, value)) AgregarCuentaCommand.Notificar(); }
+    }
+
+    public string Mensaje
+    {
+        get => _mensaje;
+        private set
+        {
+            if (SetProperty(ref _mensaje, value)) OnPropertyChanged(nameof(HayMensaje));
+        }
+    }
+
+    public bool HayMensaje => Mensaje.Length > 0;
+
+    public bool MensajeEsError
+    {
+        get => _mensajeEsError;
+        private set => SetProperty(ref _mensajeEsError, value);
+    }
+
+    public bool Ocupado
+    {
+        get => _ocupado;
+        private set
+        {
+            if (SetProperty(ref _ocupado, value)) ActualizarComandos();
+        }
+    }
+
+    // =====================================================================
+    // Comandos
+    // =====================================================================
+
+    public ComandoAsync RecargarCommand { get; }
+    public ComandoRelay MostrarAbrirMesaCommand { get; }
+    public ComandoRelay CancelarAbrirMesaCommand { get; }
+    public ComandoAsync AbrirMesaCommand { get; }
+    public ComandoAsync AgregarCuentaCommand { get; }
+    public ComandoAsync CerrarMesaCommand { get; }
+
+    private void MostrarAbrirMesa()
+    {
+        NombreMesaNueva = "";
+        NombreCuentaNueva = "";
+        Mensaje = "";
+        FormularioAbrirVisible = true;
+    }
+
+    private Task AbrirMesaAsync() => EjecutarAsync("abrir la mesa", async () =>
+    {
+        var nombre = NombreMesaNueva.Trim();
+        var id = await _datoMesa.AbrirAsync(NombreMesaNueva, NombreCuentaNueva, ActorId);
+
+        FormularioAbrirVisible = false;
+        NombreMesaNueva = "";
+        NombreCuentaNueva = "";
+        await RecargarAsync(id);
+        Exito($"Mesa «{nombre}» abierta.");
+    });
+
+    private Task AgregarCuentaAsync() => EjecutarAsync("agregar la cuenta", async () =>
+    {
+        if (MesaSeleccionada is not { } mesa) return;
+        var nombre = NombreCuentaAgregar.Trim();
+        await _datoCuenta.AgregarAsync(mesa.Id, NombreCuentaAgregar, ActorId);
+
+        NombreCuentaAgregar = "";
+        await RecargarAsync(mesa.Id);
+        Exito($"Cuenta «{nombre}» agregada a la mesa «{mesa.Nombre}».");
+    });
+
+    private Task CerrarMesaAsync() => EjecutarAsync("cerrar la mesa", async () =>
+    {
+        if (MesaSeleccionada is not { } mesa) return;
+
+        // Primero las reglas (cuentas con consumos sin cobrar), después la confirmación
+        var vacias = await _datoMesa.RevisarCierreAsync(mesa.Id);
+        var pregunta = $"¿Cerrar la mesa «{mesa.Nombre}»?";
+        if (vacias.Count > 0)
+            pregunta += vacias.Count == 1
+                ? $"\n\nLa cuenta «{vacias[0]}» no tiene consumos y se cerrará en $0.00."
+                : $"\n\nLas cuentas {string.Join(", ", vacias.Select(v => $"«{v}»"))} no tienen consumos y se cerrarán en $0.00.";
+        if (!_dialogos.Confirmar(pregunta)) return;
+
+        await _datoMesa.CerrarAsync(mesa.Id, ActorId);
+        await RecargarAsync(null);
+        Exito($"Mesa «{mesa.Nombre}» cerrada.");
+    });
+
+    // =====================================================================
+    // Carga de datos
+    // =====================================================================
+
+    /// <summary>Vuelve a leer las mesas abiertas y selecciona la indicada (si sigue abierta).</summary>
+    private async Task RecargarAsync(int? seleccionarId)
+    {
+        var mesas = await _datoMesa.ListarAbiertasAsync();
+
+        _recargando = true;
+        try
+        {
+            Mesas.Clear();
+            foreach (var m in mesas) Mesas.Add(new MesaTarjetaViewModel(m));
+            OnPropertyChanged(nameof(HayMesas));
+            OnPropertyChanged(nameof(MostrarVacioMesas));
+            OnPropertyChanged(nameof(TextoVacioDetalle));
+
+            // Siempre se asigna un objeto nuevo, así se recargan las cuentas aunque sea la misma mesa
+            var anterior = seleccionarId;
+            MesaSeleccionada = anterior is null ? null : Mesas.FirstOrDefault(m => m.Id == anterior);
+            if (MesaSeleccionada is null)
+            {
+                // Por si la selección ya era null y el setter no hizo nada: descartar cargas pendientes
+                _versionCuentas++;
+                Cuentas.Clear();
+                NombreCuentaAgregar = "";
+            }
+        }
+        finally
+        {
+            _recargando = false;
+        }
+    }
+
+    private async Task CargarCuentasAsync(MesaTarjetaViewModel? mesa)
+    {
+        var version = ++_versionCuentas;
+        Cuentas.Clear();
+        if (mesa is null) return;
+
+        try
+        {
+            var cuentas = await _datoCuenta.ListarPorMesaAsync(mesa.Id);
+            if (version != _versionCuentas) return;   // ya se eligió otra mesa
+            foreach (var c in cuentas) Cuentas.Add(new CuentaViewModel(c));
+        }
+        catch (Exception ex)
+        {
+            Registro.Error($"Mesas: cargar cuentas de la mesa {mesa.Id}", ex);
+            if (version == _versionCuentas)
+                Error("No se pudieron cargar las cuentas. Revisa la conexión con la base de datos y pulsa «Recargar».");
+        }
+    }
+
+    // =====================================================================
+    // Apoyo
+    // =====================================================================
+
+    /// <summary>
+    /// Ejecuta una acción mostrando los errores: las reglas del negocio con su mensaje,
+    /// cualquier otro error con un mensaje genérico y el detalle en Registro.
+    /// </summary>
+    private async Task EjecutarAsync(string contexto, Func<Task> accion)
+    {
+        Ocupado = true;
+        Mensaje = "";
+        try
+        {
+            await accion();
+        }
+        catch (ReglaNegocioException ex)
+        {
+            Error(ex.Message);
+            await RecargarSinMensajeAsync();   // la mesa pudo cambiar (por ejemplo, ya estaba cerrada)
+        }
+        catch (Exception ex)
+        {
+            Registro.Error("Mesas: " + contexto, ex);
+            Error($"No se pudo {contexto}. Revisa la conexión con la base de datos e intenta de nuevo.");
+        }
+        finally
+        {
+            Ocupado = false;
+        }
+    }
+
+    /// <summary>Recarga después de una regla rota; si falla, solo lo registra para no tapar el mensaje de la regla.</summary>
+    private async Task RecargarSinMensajeAsync()
+    {
+        try { await RecargarAsync(MesaSeleccionada?.Id); }
+        catch (Exception ex) { Registro.Error("Mesas: recargar tras regla de negocio", ex); }
+    }
+
+    private void Exito(string texto)
+    {
+        MensajeEsError = false;
+        Mensaje = texto;
+    }
+
+    private void Error(string texto)
+    {
+        MensajeEsError = true;
+        Mensaje = texto;
+    }
+
+    private void ActualizarComandos()
+    {
+        RecargarCommand.Notificar();
+        MostrarAbrirMesaCommand.Notificar();
+        AbrirMesaCommand.Notificar();
+        AgregarCuentaCommand.Notificar();
+        CerrarMesaCommand.Notificar();
+    }
+}

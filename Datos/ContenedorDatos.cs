@@ -11,8 +11,12 @@ public sealed class ContenedorDatos
         var db = new DatabaseHelper(cadenaConexion);
         Usuarios = new DatoUsuario(db);
         Productos = new DatoProducto(db);
+        Mesas = new DatoMesa(db);
+        Cuentas = new DatoCuenta(db);
     }
 
     public DatoUsuario Usuarios { get; }
     public DatoProducto Productos { get; }
+    public DatoMesa Mesas { get; }
+    public DatoCuenta Cuentas { get; }
 }

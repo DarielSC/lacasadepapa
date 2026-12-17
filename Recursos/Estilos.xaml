@@ -186,4 +186,87 @@
             </Setter.Value>
         </Setter>
     </Style>
+
+    <!-- ===== Pantalla de caja (Mesas): botones grandes y tarjetas ===== -->
+
+    <Style x:Key="BotonGrande" TargetType="Button" BasedOn="{StaticResource BotonPrincipal}">
+        <Setter Property="Height" Value="60"/>
+        <Setter Property="FontSize" Value="22"/>
+    </Style>
+
+    <Style x:Key="BotonSecundarioGrande" TargetType="Button" BasedOn="{StaticResource BotonSecundario}">
+        <Setter Property="Height" Value="60"/>
+        <Setter Property="FontSize" Value="22"/>
+    </Style>
+
+    <Style x:Key="BotonPeligroGrande" TargetType="Button" BasedOn="{StaticResource BotonPeligro}">
+        <Setter Property="Height" Value="60"/>
+        <Setter Property="FontSize" Value="22"/>
+    </Style>
+
+    <Style x:Key="TituloSeccion" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="Georgia"/>
+        <Setter Property="FontSize" Value="28"/>
+        <Setter Property="FontWeight" Value="Bold"/>
+        <Setter Property="Foreground" Value="{StaticResource BrushAccion}"/>
+        <Setter Property="TextWrapping" Value="Wrap"/>
+    </Style>
+
+    <!-- Texto de estado vacío ("No hay mesas abiertas...") -->
+    <Style x:Key="TextoVacio" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="20"/>
+        <Setter Property="Foreground" Value="{StaticResource BrushTextoSuave}"/>
+        <Setter Property="TextWrapping" Value="Wrap"/>
+        <Setter Property="TextAlignment" Value="Center"/>
+        <Setter Property="HorizontalAlignment" Value="Center"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+        <Setter Property="Margin" Value="24"/>
+    </Style>
+
+    <!-- Tarjeta de mesa en la lista: hover arena, seleccionada con borde azul -->
+    <Style x:Key="TarjetaMesa" TargetType="ListBoxItem">
+        <Setter Property="Foreground" Value="{StaticResource BrushTexto}"/>
+        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+        <Setter Property="Margin" Value="0,0,0,12"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ListBoxItem">
+                    <Border x:Name="Borde" Background="{StaticResource BrushCampo}" BorderBrush="{StaticResource BrushBorde}"
+                            BorderThickness="3" CornerRadius="12" Padding="16,12">
+                        <ContentPresenter/>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Borde" Property="Background" Value="{StaticResource BrushFilaHover}"/>
+                        </Trigger>
+                        <Trigger Property="IsSelected" Value="True">
+                            <Setter TargetName="Borde" Property="Background" Value="{StaticResource BrushFilaHover}"/>
+                            <Setter TargetName="Borde" Property="BorderBrush" Value="{StaticResource BrushAccion}"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Tarjeta de cuenta en el detalle de la mesa -->
+    <Style x:Key="TarjetaCuenta" TargetType="Border">
+        <Setter Property="Background" Value="{StaticResource BrushCampo}"/>
+        <Setter Property="BorderBrush" Value="{StaticResource BrushBorde}"/>
+        <Setter Property="BorderThickness" Value="2"/>
+        <Setter Property="CornerRadius" Value="12"/>
+        <Setter Property="Padding" Value="16,12"/>
+        <Setter Property="Margin" Value="0,0,0,12"/>
+    </Style>
+
+    <!-- Etiqueta "Pagada" de las cuentas cerradas -->
+    <Style x:Key="EtiquetaPagada" TargetType="Border">
+        <Setter Property="Background" Value="{StaticResource BrushExito}"/>
+        <Setter Property="CornerRadius" Value="8"/>
+        <Setter Property="Padding" Value="10,2"/>
+        <Setter Property="Margin" Value="12,0,0,0"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
 </ResourceDictionary>

@@ -61,6 +61,12 @@ Esquema en `Sql/01_esquema_lacasadepapa.sql` (leerlo antes de tocar datos). Tabl
 - No hay mapa fijo de mesas. Una mesa se **abre con nombre + nombre de la primera cuenta**. La pantalla principal es la lista de mesas abiertas.
 - Una mesa puede tener varias cuentas (ej.: grupo de 10 con 3-4 cuentas que pagan por separado).
 - Se pueden **mover consumos** entre cuentas. El cobro es por cuenta, al final.
+- Una mesa **solo es abierta o cerrada**; "cancelada" aplica a cuentas y consumos, nunca a mesas. Una mesa abierta por error se cierra vacía.
+- **La mesa no se cierra sola:** la cierra el cajero (o el dueño) a mano, aunque todas sus cuentas estén pagadas.
+- No se puede cerrar una mesa con cuentas abiertas que tengan consumos activos (sin cobrar). Las cuentas abiertas sin consumos activos (vacías o con todo cancelado) pasan a `cerrada` con total $0 al cerrar la mesa y queda en bitácora.
+- Cuenta `cerrada` = pagada. En el detalle de la mesa se ven atenuadas con la etiqueta "Pagada", después de las abiertas.
+- Total de la mesa = consumos activos de sus cuentas no canceladas (no baja al cobrar una cuenta).
+- Los nombres de mesa y cuenta siguen la intercalación de la BD: "Mesa 1", "mesa 1" y "Mésa 1" chocan.
 
 ## Roles (Fase 1)
 - **Cajero:** abre mesas y cuentas, captura comandas, mueve consumos, cobra. Solo ve la pestaña Mesas.
@@ -90,8 +96,8 @@ Los colores viven en `Recursos/Colores.xaml` y los estilos (BotonNavegacion, Bot
 
 ## Estado actual
 - **Hecho y probado en la máquina de Dariel:** login (incluye creación del primer dueño y bloqueo por intentos), marco principal con pestañas, pantalla de Usuarios (crear cajero, cambiar PIN, activar/desactivar). El aviso "No puedes desactivarte a ti mismo" ya sale antes del diálogo de confirmación.
-- **Pendiente de hacer:** pantalla de Productos (Modelos/Producto.cs, Datos/DatoProducto.cs, Vistas/VistaProductos con buscador sin acentos/mayúsculas, formulario nombre/categoría/precio/costo/código, alta y edición solo dueño, nombre y código únicos, categoría que se crea si no existe, bitácora de cambios de precio y costo, activar/desactivar) y `ContenedorDatos`.
-- **Siguiente:** Mesas/cuentas/captura/mover/cancelar (MVVM), cobro, resumen del día, respaldo a USB con verificación.
+- **Hecho, falta probar a mano:** pantalla de Productos y `ContenedorDatos`; pantalla de Mesas paso 1 (MVVM: `ViewModels/MesasViewModel`, `Datos/DatoMesa` y `DatoCuenta`): lista de mesas abiertas, abrir mesa con primera cuenta, agregar cuentas, cerrar mesa.
+- **Siguiente:** captura de consumos, mover y cancelar consumos (en la pantalla de Mesas), cobro, resumen del día, respaldo a USB con verificación.
 - **Cosmético pendiente:** estilizar el ComboBox del login, agrandar el texto de introducción, el panel derecho de Usuarios requiere scroll.
 - Por verificar: que el cajero solo vea Mesas, que la bitácora registre, y el prefijo `pbkdf2$` de los PIN.
 
