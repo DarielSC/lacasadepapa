@@ -1,0 +1,18 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- Paleta del sticker de La Casa de Papá. Nombres por función, no por tono:
+         si el dueño pide ajustar colores, se cambian solo aquí. -->
+    <SolidColorBrush x:Key="BrushFondo"         Color="#F5E0B2"/>
+    <SolidColorBrush x:Key="BrushTarjeta"       Color="#FBF3E0"/>
+    <SolidColorBrush x:Key="BrushCampo"         Color="#FFFDF7"/>
+    <SolidColorBrush x:Key="BrushAccion"        Color="#2F5373"/>
+    <SolidColorBrush x:Key="BrushAccionHover"   Color="#3A6489"/>
+    <SolidColorBrush x:Key="BrushAccionPress"   Color="#264559"/>
+    <SolidColorBrush x:Key="BrushExito"         Color="#4F7242"/>
+    <SolidColorBrush x:Key="BrushPeligro"       Color="#A4534D"/>
+    <SolidColorBrush x:Key="BrushBorde"         Color="#B98A3E"/>
+    <SolidColorBrush x:Key="BrushTexto"         Color="#3B2F2A"/>
+    <SolidColorBrush x:Key="BrushTextoSuave"    Color="#7A6E64"/>
+    <SolidColorBrush x:Key="BrushDecision"      Color="#8FA9B8"/>
+    <SolidColorBrush x:Key="BrushDeshabilitado" Color="#B9B0A0"/>
+</ResourceDictionary>

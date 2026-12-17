@@ -1,0 +1,162 @@
+using System.Diagnostics;
+using System.Text.RegularExpressions;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Threading;
+using lacasadepapa.Datos;
+using lacasadepapa.Modelos;
+using lacasadepapa.Utilidades;
+
+namespace lacasadepapa.Vistas;
+
+public partial class LoginWindow : Window
+{
+    private enum Modo { Entrada, PrimerUso, SinConexion }
+
+    private readonly DatoUsuario _datos;
+
+    public LoginWindow(DatoUsuario datos)
+    {
+        InitializeComponent();
+        _datos = datos;
+        Loaded += async (_, _) => await CargarAsync();
+    }
+
+    // ---------- Carga inicial ----------
+
+    private async Task CargarAsync()
+    {
+        Mensaje("");
+        try
+        {
+            if (!await _datos.HayUsuariosAsync())
+            {
+                MostrarModo(Modo.PrimerUso);
+                return;
+            }
+
+            var usuarios = await _datos.ListarActivosAsync();
+            cmbUsuario.ItemsSource = usuarios;
+            if (usuarios.Count > 0) cmbUsuario.SelectedIndex = 0;
+            MostrarModo(Modo.Entrada);
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine(ex);
+            txtDetalleConexion.Text = "Detalle técnico: " + ex.Message;
+            MostrarModo(Modo.SinConexion);
+        }
+    }
+
+    private void MostrarModo(Modo modo)
+    {
+        PanelEntrada.Visibility = modo == Modo.Entrada ? Visibility.Visible : Visibility.Collapsed;
+        PanelPrimerUso.Visibility = modo == Modo.PrimerUso ? Visibility.Visible : Visibility.Collapsed;
+        PanelSinConexion.Visibility = modo == Modo.SinConexion ? Visibility.Visible : Visibility.Collapsed;
+
+        // Enter activa el botón del panel que se está viendo
+        btnEntrar.IsDefault = modo == Modo.Entrada;
+        btnCrearDueno.IsDefault = modo == Modo.PrimerUso;
+        btnReintentar.IsDefault = modo == Modo.SinConexion;
+
+        Dispatcher.InvokeAsync(() =>
+        {
+            switch (modo)
+            {
+                case Modo.Entrada: pwdPin.Focus(); break;
+                case Modo.PrimerUso: txtNombreDueno.Focus(); break;
+                case Modo.SinConexion: btnReintentar.Focus(); break;
+            }
+        }, DispatcherPriority.Input);
+    }
+
+    private void Mensaje(string texto, bool esError = true)
+    {
+        txtMensaje.Text = texto;
+        txtMensaje.Foreground = (Brush)FindResource(esError ? "BrushPeligro" : "BrushExito");
+        txtMensaje.Visibility = string.IsNullOrEmpty(texto) ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    // ---------- Eventos ----------
+
+    private void SoloDigitos(object sender, TextCompositionEventArgs e)
+        => e.Handled = !e.Text.All(char.IsDigit);
+
+    private void CmbUsuario_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (IsLoaded) pwdPin.Focus();
+    }
+
+    private async void BtnEntrar_Click(object sender, RoutedEventArgs e)
+    {
+        if (cmbUsuario.SelectedItem is not Usuario usuario)
+        {
+            Mensaje("Elige un usuario.");
+            return;
+        }
+        if (pwdPin.Password.Length == 0)
+        {
+            Mensaje("Escribe tu PIN.");
+            pwdPin.Focus();
+            return;
+        }
+
+        btnEntrar.IsEnabled = false;
+        try
+        {
+            var resultado = await _datos.ValidarPinAsync(usuario.Id, pwdPin.Password);
+            if (resultado.Exito)
+            {
+                SesionUsuario.Iniciar(resultado.Usuario!);
+                DialogResult = true;
+                return;
+            }
+
+            Mensaje(resultado.Mensaje);
+            pwdPin.Clear();
+            pwdPin.Focus();
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine(ex);
+            Mensaje("No se pudo verificar el PIN porque la base de datos no responde. Intenta de nuevo.");
+        }
+        finally
+        {
+            btnEntrar.IsEnabled = true;
+        }
+    }
+
+    private async void BtnCrearDueno_Click(object sender, RoutedEventArgs e)
+    {
+        var nombre = txtNombreDueno.Text.Trim();
+        var pin = pwdNuevoPin.Password;
+
+        if (nombre.Length < 2) { Mensaje("Escribe el nombre del dueño."); return; }
+        if (!Regex.IsMatch(pin, "^[0-9]{4,6}$")) { Mensaje("El PIN debe tener de 4 a 6 números."); return; }
+        if (pin != pwdConfirmarPin.Password) { Mensaje("Los PIN no coinciden."); return; }
+
+        btnCrearDueno.IsEnabled = false;
+        try
+        {
+            await _datos.CrearDuenoAsync(nombre, pin);
+            pwdNuevoPin.Clear();
+            pwdConfirmarPin.Clear();
+            await CargarAsync();
+            Mensaje("Dueño creado. Ya puedes entrar con tu PIN.", esError: false);
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine(ex);
+            Mensaje("No se pudo crear el dueño: " + ex.Message);
+        }
+        finally
+        {
+            btnCrearDueno.IsEnabled = true;
+        }
+    }
+
+    private async void BtnReintentar_Click(object sender, RoutedEventArgs e) => await CargarAsync();
+}

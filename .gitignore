@@ -1,0 +1,35 @@
+## Visual Studio / .NET
+.vs/
+bin/
+obj/
+[Dd]ebug/
+[Rr]elease/
+x64/
+x86/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+*.rsuser
+*.log
+*.tmp
+*.pdb
+TestResults/
+*.nupkg
+.nuget/
+packages/
+.idea/
+
+## Secretos y configuración local (contiene la contraseña de MySQL)
+appsettings.json
+appsettings.*.json
+!appsettings.ejemplo.json
+
+## Respaldos y datos locales
+*.bak
+*.dump
+Respaldos/
+
+## Sistema
+Thumbs.db
+.DS_Store

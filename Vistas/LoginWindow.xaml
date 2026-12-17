@@ -1,0 +1,63 @@
+<Window x:Class="lacasadepapa.Vistas.LoginWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="La Casa de Papá" Width="460" SizeToContent="Height"
+        WindowStartupLocation="CenterScreen" ResizeMode="NoResize"
+        Background="{StaticResource BrushFondo}" FontFamily="Segoe UI">
+    <Border Margin="24" Padding="32,28" Background="{StaticResource BrushTarjeta}"
+            BorderBrush="{StaticResource BrushBorde}" BorderThickness="3" CornerRadius="16">
+        <StackPanel>
+            <!-- Cuando se tenga el logo original:
+                 <Image Source="/Recursos/logo.png" Height="120" Margin="0,0,0,12"/> -->
+            <TextBlock Text="La Casa de Papá" FontFamily="Georgia" FontSize="32" FontWeight="Bold"
+                       Foreground="{StaticResource BrushAccion}" HorizontalAlignment="Center"/>
+            <TextBlock Text="PLAYA AZUL" FontSize="13" FontWeight="SemiBold"
+                       Foreground="{StaticResource BrushTextoSuave}" HorizontalAlignment="Center" Margin="0,2,0,0"/>
+
+            <!-- ENTRADA NORMAL -->
+            <StackPanel x:Name="PanelEntrada" Margin="0,16,0,0" Visibility="Collapsed">
+                <TextBlock Text="Usuario" Style="{StaticResource TextoEtiqueta}"/>
+                <ComboBox x:Name="cmbUsuario" Style="{StaticResource CampoTexto}"
+                          DisplayMemberPath="Nombre" SelectionChanged="CmbUsuario_SelectionChanged"/>
+                <TextBlock Text="PIN" Style="{StaticResource TextoEtiqueta}"/>
+                <PasswordBox x:Name="pwdPin" Style="{StaticResource CampoTexto}" MaxLength="6"
+                             PreviewTextInput="SoloDigitos"/>
+                <Button x:Name="btnEntrar" Content="Entrar" Style="{StaticResource BotonPrincipal}"
+                        Margin="0,24,0,0" Click="BtnEntrar_Click"/>
+            </StackPanel>
+
+            <!-- PRIMER USO: crear al dueño -->
+            <StackPanel x:Name="PanelPrimerUso" Margin="0,16,0,0" Visibility="Collapsed">
+                <TextBlock Text="Primer uso" FontSize="20" FontWeight="Bold" Foreground="{StaticResource BrushTexto}"/>
+                <TextBlock Text="Crea al dueño del sistema y elige un PIN de 4 a 6 números."
+                           TextWrapping="Wrap" Foreground="{StaticResource BrushTextoSuave}" Margin="0,4,0,0"/>
+                <TextBlock Text="Nombre del dueño" Style="{StaticResource TextoEtiqueta}"/>
+                <TextBox x:Name="txtNombreDueno" Style="{StaticResource CampoTexto}" MaxLength="60"/>
+                <TextBlock Text="PIN" Style="{StaticResource TextoEtiqueta}"/>
+                <PasswordBox x:Name="pwdNuevoPin" Style="{StaticResource CampoTexto}" MaxLength="6"
+                             PreviewTextInput="SoloDigitos"/>
+                <TextBlock Text="Repite el PIN" Style="{StaticResource TextoEtiqueta}"/>
+                <PasswordBox x:Name="pwdConfirmarPin" Style="{StaticResource CampoTexto}" MaxLength="6"
+                             PreviewTextInput="SoloDigitos"/>
+                <Button x:Name="btnCrearDueno" Content="Crear dueño" Style="{StaticResource BotonPrincipal}"
+                        Margin="0,24,0,0" Click="BtnCrearDueno_Click"/>
+            </StackPanel>
+
+            <!-- SIN CONEXIÓN A LA BASE DE DATOS -->
+            <StackPanel x:Name="PanelSinConexion" Margin="0,16,0,0" Visibility="Collapsed">
+                <TextBlock Text="No se pudo conectar con la base de datos" FontSize="20" FontWeight="Bold"
+                           TextWrapping="Wrap" Foreground="{StaticResource BrushPeligro}"/>
+                <TextBlock Text="Revisa que MySQL esté iniciado y vuelve a intentar. Si sigue igual, avisa a soporte."
+                           TextWrapping="Wrap" Foreground="{StaticResource BrushTexto}" Margin="0,8,0,0"/>
+                <TextBlock x:Name="txtDetalleConexion" FontSize="12" TextWrapping="Wrap"
+                           Foreground="{StaticResource BrushTextoSuave}" Margin="0,8,0,0"/>
+                <Button x:Name="btnReintentar" Content="Reintentar" Style="{StaticResource BotonPrincipal}"
+                        Margin="0,24,0,0" Click="BtnReintentar_Click"/>
+            </StackPanel>
+
+            <!-- Mensajes de error o aviso -->
+            <TextBlock x:Name="txtMensaje" Margin="0,16,0,0" FontSize="15" FontWeight="SemiBold"
+                       TextWrapping="Wrap" Visibility="Collapsed"/>
+        </StackPanel>
+    </Border>
+</Window>

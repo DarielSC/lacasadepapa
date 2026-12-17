@@ -1,0 +1,77 @@
+<UserControl x:Class="lacasadepapa.Vistas.VistaUsuarios"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="1.3*"/>
+            <ColumnDefinition Width="24"/>
+            <ColumnDefinition Width="*" MinWidth="380"/>
+        </Grid.ColumnDefinitions>
+
+        <!-- LISTA DE USUARIOS -->
+        <Border Grid.Column="0" Background="{StaticResource BrushTarjeta}" BorderBrush="{StaticResource BrushBorde}"
+                BorderThickness="2" CornerRadius="14" Padding="24">
+            <DockPanel>
+                <TextBlock DockPanel.Dock="Top" Text="Usuarios" FontFamily="Georgia" FontSize="28" FontWeight="Bold"
+                           Foreground="{StaticResource BrushAccion}" Margin="0,0,0,16"/>
+                <ListView x:Name="lvUsuarios" FontSize="18" SelectionMode="Single"
+                          Background="{StaticResource BrushCampo}" BorderBrush="{StaticResource BrushBorde}"
+                          BorderThickness="2" SelectionChanged="LvUsuarios_SelectionChanged">
+                    <ListView.View>
+                        <GridView>
+                            <GridViewColumn Header="Nombre" Width="240" DisplayMemberBinding="{Binding Nombre}"/>
+                            <GridViewColumn Header="Rol" Width="120" DisplayMemberBinding="{Binding RolTexto}"/>
+                            <GridViewColumn Header="Estado" Width="120" DisplayMemberBinding="{Binding EstadoTexto}"/>
+                        </GridView>
+                    </ListView.View>
+                </ListView>
+            </DockPanel>
+        </Border>
+
+        <!-- ACCIONES -->
+        <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto">
+            <StackPanel>
+                <!-- Nuevo cajero -->
+                <Border Background="{StaticResource BrushTarjeta}" BorderBrush="{StaticResource BrushBorde}"
+                        BorderThickness="2" CornerRadius="14" Padding="24">
+                    <StackPanel>
+                        <TextBlock Text="Nuevo cajero" FontFamily="Georgia" FontSize="22" FontWeight="Bold"
+                                   Foreground="{StaticResource BrushAccion}"/>
+                        <TextBlock Text="Nombre" Style="{StaticResource TextoEtiqueta}"/>
+                        <TextBox x:Name="txtNuevoNombre" Style="{StaticResource CampoTexto}" MaxLength="60"/>
+                        <TextBlock Text="PIN (4 a 6 números)" Style="{StaticResource TextoEtiqueta}"/>
+                        <PasswordBox x:Name="pwdNuevoPin" Style="{StaticResource CampoTexto}" MaxLength="6"
+                                     PreviewTextInput="SoloDigitos"/>
+                        <TextBlock Text="Repite el PIN" Style="{StaticResource TextoEtiqueta}"/>
+                        <PasswordBox x:Name="pwdNuevoConfirmar" Style="{StaticResource CampoTexto}" MaxLength="6"
+                                     PreviewTextInput="SoloDigitos"/>
+                        <Button x:Name="btnCrear" Content="Crear cajero" Style="{StaticResource BotonPrincipal}"
+                                Margin="0,20,0,0" Click="BtnCrear_Click"/>
+                    </StackPanel>
+                </Border>
+
+                <!-- Usuario seleccionado -->
+                <Border Background="{StaticResource BrushTarjeta}" BorderBrush="{StaticResource BrushBorde}"
+                        BorderThickness="2" CornerRadius="14" Padding="24" Margin="0,24,0,0">
+                    <StackPanel x:Name="PanelSeleccion" IsEnabled="False">
+                        <TextBlock x:Name="txtSeleccionado" FontFamily="Georgia" FontSize="22" FontWeight="Bold"
+                                   Foreground="{StaticResource BrushAccion}" TextWrapping="Wrap"/>
+                        <TextBlock Text="Nuevo PIN" Style="{StaticResource TextoEtiqueta}"/>
+                        <PasswordBox x:Name="pwdCambioPin" Style="{StaticResource CampoTexto}" MaxLength="6"
+                                     PreviewTextInput="SoloDigitos"/>
+                        <TextBlock Text="Repite el PIN" Style="{StaticResource TextoEtiqueta}"/>
+                        <PasswordBox x:Name="pwdCambioConfirmar" Style="{StaticResource CampoTexto}" MaxLength="6"
+                                     PreviewTextInput="SoloDigitos"/>
+                        <Button x:Name="btnCambiarPin" Content="Cambiar PIN" Style="{StaticResource BotonPrincipal}"
+                                Margin="0,20,0,0" Click="BtnCambiarPin_Click"/>
+                        <Button x:Name="btnCambiarEstado" Content="Desactivar usuario" Style="{StaticResource BotonPeligro}"
+                                Margin="0,12,0,0" Click="BtnCambiarEstado_Click"/>
+                    </StackPanel>
+                </Border>
+
+                <TextBlock x:Name="txtMensaje" Margin="0,16,0,8" FontSize="16" FontWeight="SemiBold"
+                           TextWrapping="Wrap" Visibility="Collapsed"/>
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</UserControl>
