@@ -15,4 +15,5 @@
     <SolidColorBrush x:Key="BrushTextoSuave"    Color="#7A6E64"/>
     <SolidColorBrush x:Key="BrushDecision"      Color="#8FA9B8"/>
     <SolidColorBrush x:Key="BrushDeshabilitado" Color="#B9B0A0"/>
+    <SolidColorBrush x:Key="BrushFilaHover"     Color="#F1E6CC"/>
 </ResourceDictionary>

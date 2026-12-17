@@ -12,16 +12,16 @@ namespace lacasadepapa;
 public partial class MainWindow : Window
 {
     private static readonly CultureInfo Cultura = CultureInfo.GetCultureInfo("es-MX");
-    private readonly DatoUsuario _datosUsuario;
+    private readonly ContenedorDatos _datos;
     private readonly DispatcherTimer _reloj = new() { Interval = TimeSpan.FromSeconds(15) };
 
     /// <summary>True si el usuario pulsó "Cerrar sesión" (volver al login). False si cerró la ventana para salir.</summary>
     public bool CerrarSesionSolicitado { get; private set; }
 
-    public MainWindow(DatoUsuario datosUsuario)
+    public MainWindow(ContenedorDatos datos)
     {
         InitializeComponent();
-        _datosUsuario = datosUsuario;
+        _datos = datos;
 
         ConfigurarSegunUsuario();
         ActualizarReloj();
@@ -61,9 +61,9 @@ public partial class MainWindow : Window
         AreaContenido.Content = clave switch
         {
             "mesas" => new VistaPendiente("Mesas abiertas", "Aquí se abren mesas y cuentas, y se capturan las comandas."),
-            "productos" => new VistaPendiente("Productos", "Alta, edición y activación de productos y precios."),
+            "productos" => new VistaProductos(_datos.Productos),
             "resumen" => new VistaPendiente("Resumen del día", "Ventas, efectivo, tarjeta, propinas y mesas abiertas. Corte a las 23:00."),
-            "usuarios" => new VistaUsuarios(_datosUsuario),
+            "usuarios" => new VistaUsuarios(_datos.Usuarios),
             _ => AreaContenido.Content
         };
     }

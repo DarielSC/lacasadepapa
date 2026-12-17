@@ -35,15 +35,15 @@ public partial class App : Application
             return;
         }
 
-        var datosUsuario = new DatoUsuario(new DatabaseHelper(cadena));
+        var datos = new ContenedorDatos(cadena);
 
         // Ciclo: login → ventana principal → (cerrar sesión) → login...
         while (true)
         {
-            var login = new LoginWindow(datosUsuario);
+            var login = new LoginWindow(datos.Usuarios);
             if (login.ShowDialog() != true) break;
 
-            var principal = new MainWindow(datosUsuario);
+            var principal = new MainWindow(datos);
             MainWindow = principal;
             principal.ShowDialog();
 

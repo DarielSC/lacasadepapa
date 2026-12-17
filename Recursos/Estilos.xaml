@@ -116,6 +116,42 @@
             </Setter.Value>
         </Setter>
     </Style>
+    <!-- Botón secundario (Nuevo, Limpiar...): contorno azul sobre la tarjeta -->
+    <Style x:Key="BotonSecundario" TargetType="Button">
+        <Setter Property="Background" Value="{StaticResource BrushTarjeta}"/>
+        <Setter Property="Foreground" Value="{StaticResource BrushAccion}"/>
+        <Setter Property="FontSize" Value="20"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+        <Setter Property="Height" Value="48"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="Borde" Background="{TemplateBinding Background}"
+                            BorderBrush="{StaticResource BrushAccion}" BorderThickness="2" CornerRadius="10">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Borde" Property="Background" Value="{StaticResource BrushFilaHover}"/>
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="Borde" Property="Background" Value="{StaticResource BrushFondo}"/>
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="Borde" Property="BorderBrush" Value="{StaticResource BrushBorde}"/>
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="Borde" Property="BorderBrush" Value="{StaticResource BrushDeshabilitado}"/>
+                            <Setter Property="Foreground" Value="{StaticResource BrushDeshabilitado}"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <!-- Botón de acciones destructivas (desactivar, cancelar) -->
     <Style x:Key="BotonPeligro" TargetType="Button">
         <Setter Property="Background" Value="{StaticResource BrushPeligro}"/>

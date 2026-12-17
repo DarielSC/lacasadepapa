@@ -1,0 +1,18 @@
+namespace lacasadepapa.Datos;
+
+/// <summary>
+/// Agrupa las clases de acceso a datos. Se crea una vez en App.xaml.cs y se pasa
+/// a MainWindow y a las vistas (LoginWindow solo recibe Usuarios).
+/// </summary>
+public sealed class ContenedorDatos
+{
+    public ContenedorDatos(string cadenaConexion)
+    {
+        var db = new DatabaseHelper(cadenaConexion);
+        Usuarios = new DatoUsuario(db);
+        Productos = new DatoProducto(db);
+    }
+
+    public DatoUsuario Usuarios { get; }
+    public DatoProducto Productos { get; }
+}
