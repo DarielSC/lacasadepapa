@@ -32,8 +32,16 @@ Vistas/        Windows y UserControls (LoginWindow, VistaUsuarios, VistaProducto
 ViewModels/    solo para pantallas complejas
 Utilidades/    HashPin, SesionUsuario, ReglaNegocioException, Registro
 Recursos/      Colores.xaml, Estilos.xaml
-Sql/           01_esquema_lacasadepapa.sql, 02_datos_ejemplo_lacasadepapa.sql
+Sql/           01_esquema_lacasadepapa.sql, 02_datos_ejemplo_lacasadepapa.sql, pruebas_mesas.sql
 ```
+- Piezas compartidas que ya existen (reutilizarlas, no duplicarlas):
+  - `ViewModels/BaseViewModel` (INotifyPropertyChanged), `ComandoRelay`, `ComandoAsync`.
+  - `ViewModels/IDialogos` + `Vistas/DialogosWpf`: el ViewModel pide confirmaciones sin depender de WPF.
+  - `Datos/ApoyoDatos`: `LimpiarNombre` (trim + máx. 60), `ExigirUsuarioActivoAsync`, `RegistrarBitacoraAsync` (corta el detalle a 500).
+  - `Utilidades/TextoBusqueda.Normalizar`: buscadores sin acentos ni mayúsculas ("Café" = "cafe").
+  - `Vistas/VistaPendiente`: marcador para pestañas aún no construidas.
+- `appsettings.ejemplo.json` sí va en git: plantilla para crear `appsettings.json`.
+- `Sql/pruebas_mesas.sql` es **solo para pruebas en desarrollo, nunca en producción**: crea la mesa "Prueba SQL" y prueba a mano consumo activo, cancelación con motivo y cuenta cerrada con pago (todo marcado `[PRUEBA SQL]`).
 - **Una sola `MainWindow`** con un `ContentControl` que cambia UserControls (no Pages). Barra superior con pestañas (RadioButtons): Mesas, Productos, Resumen del día, Usuarios. Según el rol se ocultan pestañas.
 - El login es una `Window` que se muestra con `ShowDialog`. "Cerrar sesión" vuelve al login (ciclo en `App.xaml.cs`).
 - `ContenedorDatos` agrupa las clases `Dato*` y se pasa a `MainWindow` y a las vistas.
@@ -51,7 +59,11 @@ Esquema en `Sql/01_esquema_lacasadepapa.sql` (leerlo antes de tocar datos). Tabl
 - Los **consumos copian precio y costo** del producto al capturarse; cambiar el precio después no altera cuentas pasadas.
 - **Propina libre** (monto que decida el cliente), con método de propina; se permite pago mixto (efectivo/tarjeta Clip).
 - **PIN:** hash PBKDF2-SHA256 con sal, formato `pbkdf2$120000$sal$hash`. Bloqueo tras 5 intentos fallidos por 1 minuto (valores en `configuracion`).
-- **Bitácora:** registrar acciones relevantes (altas, cambios de precio/costo con detalle, cancelaciones, cambios de PIN, activar/desactivar).
+- **Bitácora:** registrar acciones relevantes (altas, cambios de precio/costo con detalle, cancelaciones, cambios de PIN, activar/desactivar). Nombres de `accion` en uso (snake_case, reutilizarlos):
+  - usuarios: `crear_usuario`, `cambiar_pin`, `activar_usuario`, `desactivar_usuario`, `bloqueo_pin`
+  - productos: `crear_categoria`, `crear_producto`, `editar_producto`, `cambiar_precio`, `cambiar_costo`
+  - mesas: `abrir_mesa`, `agregar_cuenta`, `cerrar_cuenta_vacia`, `cerrar_mesa`
+  - Propuestos en `pruebas_mesas.sql`, aún sin código: `cancelar_consumo`, `cobrar_cuenta` (usar estos al programar esas funciones o cambiar también el script).
 - **Día de operación:** el corte es a las 23:00. Solo define cuándo corta el día, **no** la hora de cierre del negocio.
 - **Transacciones:** toda operación que toque varias tablas va en una transacción (Dapper en las clases `Dato*`; a futuro se pueden pasar a procedimientos almacenados).
 - **Errores:** nunca tragarse excepciones. Reglas de negocio → `ReglaNegocioException` (su mensaje se muestra al usuario). Cualquier otra excepción → mensaje genérico en UI y detalle con `Registro.Error(contexto, ex)` (archivo diario en `Logs/` junto al ejecutable; no depende de MySQL). Nunca mostrar `ex.Message` salvo de `ReglaNegocioException`.
@@ -97,7 +109,8 @@ Los colores viven en `Recursos/Colores.xaml` y los estilos (BotonNavegacion, Bot
 ## Estado actual
 - **Hecho y probado en la máquina de Dariel:** login (incluye creación del primer dueño y bloqueo por intentos), marco principal con pestañas, pantalla de Usuarios (crear cajero, cambiar PIN, activar/desactivar). El aviso "No puedes desactivarte a ti mismo" ya sale antes del diálogo de confirmación.
 - **Hecho, falta probar a mano:** pantalla de Productos y `ContenedorDatos`; pantalla de Mesas paso 1 (MVVM: `ViewModels/MesasViewModel`, `Datos/DatoMesa` y `DatoCuenta`): lista de mesas abiertas, abrir mesa con primera cuenta, agregar cuentas, cerrar mesa.
-- **Siguiente:** captura de consumos, mover y cancelar consumos (en la pantalla de Mesas), cobro, resumen del día, respaldo a USB con verificación.
+- **Script de pruebas** `Sql/pruebas_mesas.sql` creado para probar a mano el cierre de mesas antes de que existan captura, cancelación y cobro.
+- **Siguiente:** primero probar a mano Productos y Mesas; luego captura de consumos (por botón, buscador y escáner), mover y cancelar consumos (en la pantalla de Mesas), cobro, resumen del día, respaldo a USB con verificación.
 - **Cosmético pendiente:** estilizar el ComboBox del login, agrandar el texto de introducción, el panel derecho de Usuarios requiere scroll.
 - Por verificar: que el cajero solo vea Mesas, que la bitácora registre, y el prefijo `pbkdf2$` de los PIN.
 
@@ -108,6 +121,8 @@ Los colores viven en `Recursos/Colores.xaml` y los estilos (BotonNavegacion, Bot
 - Si el cajero ve o no el Resumen del día (hoy: no).
 - Procedimiento escrito del dueño si MySQL no arranca.
 - Pedidos desde el celular: clientes o meseros.
+- Captura de consumos: ¿el cajero escribe el número de comanda en papel (`folio_comanda`, opcional en el esquema)?
+- Captura de consumos: si se captura dos veces el mismo producto en una cuenta, ¿se suma al renglón existente o va en otro renglón? (Recomendación: otro renglón, para conservar la hora y el usuario de cada captura y poder cancelar solo uno; sin decidir.)
 
 ## Seguridad
 - `root` / `root1234` en `appsettings.json` es **solo para desarrollo**. En producción: usuario limitado `lacasadepapa_app` con SELECT/INSERT/UPDATE/EXECUTE y contraseña fuerte para root.
