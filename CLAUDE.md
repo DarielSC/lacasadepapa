@@ -47,7 +47,7 @@ Esquema en `Sql/01_esquema_lacasadepapa.sql` (leerlo antes de tocar datos). Tabl
 
 ## Convenciones del negocio
 - **Dinero:** `DECIMAL(10,2)` en BD y `decimal` en C#. Nunca `double`. **Cantidades enteras.**
-- **Nada se borra.** Se usan estados: usuarios/productos activo/inactivo, consumos activo/cancelado, cuentas y mesas abierta/cerrada/cancelada. Cancelar exige **motivo**.
+- **Nada se borra.** Se usan estados: usuarios/productos activo/inactivo, consumos activo/cancelado, cuentas abierta/cerrada/cancelada, mesas **solo** abierta/cerrada (lo dice el esquema, que manda: "cancelada" aplica a cuentas y consumos, no a mesas). Cancelar exige **motivo**.
 - Los **consumos copian precio y costo** del producto al capturarse; cambiar el precio después no altera cuentas pasadas.
 - **Propina libre** (monto que decida el cliente), con método de propina; se permite pago mixto (efectivo/tarjeta Clip).
 - **PIN:** hash PBKDF2-SHA256 con sal, formato `pbkdf2$120000$sal$hash`. Bloqueo tras 5 intentos fallidos por 1 minuto (valores en `configuracion`).
@@ -89,8 +89,8 @@ Los colores viven en `Recursos/Colores.xaml` y los estilos (BotonNavegacion, Bot
 - **Fase 3:** pedidos desde el celular, en sitio web visible solo en la red local, que se ven en la app WPF. Sin decidir aún si lo usan clientes o meseros.
 
 ## Estado actual
-- **Hecho y probado en la máquina de Dariel:** login (incluye creación del primer dueño y bloqueo por intentos), marco principal con pestañas, pantalla de Usuarios (crear cajero, cambiar PIN, activar/desactivar).
-- **Pendiente de hacer:** pantalla de Productos (Modelos/Producto.cs, Datos/DatoProducto.cs, Vistas/VistaProductos con buscador sin acentos/mayúsculas, formulario nombre/categoría/precio/costo/código, alta y edición solo dueño, nombre y código únicos, categoría que se crea si no existe, bitácora de cambios de precio y costo, activar/desactivar). Incluir el arreglo de autodesactivación en `VistaUsuarios`.
+- **Hecho y probado en la máquina de Dariel:** login (incluye creación del primer dueño y bloqueo por intentos), marco principal con pestañas, pantalla de Usuarios (crear cajero, cambiar PIN, activar/desactivar). El aviso "No puedes desactivarte a ti mismo" ya sale antes del diálogo de confirmación.
+- **Pendiente de hacer:** pantalla de Productos (Modelos/Producto.cs, Datos/DatoProducto.cs, Vistas/VistaProductos con buscador sin acentos/mayúsculas, formulario nombre/categoría/precio/costo/código, alta y edición solo dueño, nombre y código únicos, categoría que se crea si no existe, bitácora de cambios de precio y costo, activar/desactivar) y `ContenedorDatos`.
 - **Siguiente:** Mesas/cuentas/captura/mover/cancelar (MVVM), cobro, resumen del día, respaldo a USB con verificación.
 - **Cosmético pendiente:** estilizar el ComboBox del login, agrandar el texto de introducción, el panel derecho de Usuarios requiere scroll.
 - Por verificar: que el cajero solo vea Mesas, que la bitácora registre, y el prefijo `pbkdf2$` de los PIN.
