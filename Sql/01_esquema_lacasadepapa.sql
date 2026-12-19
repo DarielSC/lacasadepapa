@@ -1,7 +1,7 @@
 -- =====================================================================
 -- La Casa de Papá · Sistema de caja y mesas · Fase 1
 -- Script 01: creación del esquema (MySQL 8.0.16 o superior)
--- Versión del esquema: 1
+-- Versión del esquema: 2 (las bases con versión 1 se actualizan con 04_metodo_transferencia.sql)
 --
 -- Reglas de diseño:
 --  * Nada se borra: los registros cambian de estado (abierta, cerrada, cancelado...).
@@ -166,29 +166,31 @@ CREATE TABLE consumos (
 ) ENGINE=InnoDB;
 
 -- ---------------------------------------------------------------------
--- Pagos: una cuenta puede tener varios (efectivo + tarjeta = pago mixto)
+-- Pagos: una cuenta puede tener hasta uno de cada método (pago mixto).
+-- 'tarjeta' es la terminal Clip.
 -- La propina es libre y va aparte de la venta.
 -- ---------------------------------------------------------------------
 CREATE TABLE pagos (
   id             INT           NOT NULL AUTO_INCREMENT,
   cuenta_id      INT           NOT NULL,
-  metodo         VARCHAR(10)   NOT NULL,
+  metodo         VARCHAR(20)   NOT NULL,
   monto          DECIMAL(10,2) NOT NULL,
   propina        DECIMAL(10,2) NOT NULL DEFAULT 0,
-  metodo_propina VARCHAR(10)   NULL,
+  metodo_propina VARCHAR(20)   NULL,
   pagado_en      DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
   usuario_id     INT           NOT NULL,
   PRIMARY KEY (id),
+  UNIQUE KEY uq_pagos_cuenta_metodo (cuenta_id, metodo),
   KEY ix_pagos_cuenta (cuenta_id),
   KEY ix_pagos_fecha (pagado_en),
   CONSTRAINT fk_pagos_cuenta  FOREIGN KEY (cuenta_id)  REFERENCES cuentas (id),
   CONSTRAINT fk_pagos_usuario FOREIGN KEY (usuario_id) REFERENCES usuarios (id),
-  CONSTRAINT ck_pagos_metodo  CHECK (metodo IN ('efectivo','tarjeta')),
+  CONSTRAINT ck_pagos_metodo  CHECK (metodo IN ('efectivo','tarjeta','transferencia')),
   CONSTRAINT ck_pagos_monto   CHECK (monto > 0),
   CONSTRAINT ck_pagos_propina CHECK (propina >= 0),
   CONSTRAINT ck_pagos_metodo_propina CHECK (
     (propina = 0 AND metodo_propina IS NULL) OR
-    (propina > 0 AND metodo_propina IS NOT NULL AND metodo_propina IN ('efectivo','tarjeta'))
+    (propina > 0 AND metodo_propina IS NOT NULL AND metodo_propina IN ('efectivo','tarjeta','transferencia'))
   )
 ) ENGINE=InnoDB;
 
@@ -265,7 +267,8 @@ INSERT INTO configuracion (clave, valor, descripcion) VALUES
   ('moneda',                'MXN',             'Moneda del sistema');
 
 INSERT INTO version_esquema (version, descripcion)
-VALUES (1, 'Esquema inicial Fase 1');
+VALUES (1, 'Esquema inicial Fase 1'),
+       (2, 'Pagos por transferencia y un solo pago por método en cada cuenta');
 
 -- ---------------------------------------------------------------------
 -- Usuario de la aplicación (NO es root). Sin DELETE: nada se borra.
