@@ -455,7 +455,7 @@
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>
                                 <ColumnDefinition Width="20"/>
-                                <ColumnDefinition Width="1.35*"/>
+                                <ColumnDefinition Width="1.5*"/>
                             </Grid.ColumnDefinitions>
 
                             <!-- Consumos y resumen -->
@@ -519,20 +519,19 @@
                                         <Grid.RowDefinitions>
                                             <RowDefinition Height="Auto"/>
                                             <RowDefinition Height="Auto"/>
+                                            <RowDefinition Height="Auto"/>
                                         </Grid.RowDefinitions>
-                                        <StackPanel VerticalAlignment="Center">
-                                            <TextBlock Text="Pagó con" FontSize="18" FontWeight="SemiBold"
-                                                       Foreground="{StaticResource BrushTexto}"/>
-                                            <TextBlock Text="{Binding EfectivoTexto}" FontSize="14" TextWrapping="Wrap"
-                                                       Foreground="{StaticResource BrushTextoSuave}"/>
-                                        </StackPanel>
+                                        <TextBlock Text="Pagó con" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center"
+                                                   Foreground="{StaticResource BrushTexto}"/>
+                                        <TextBlock Grid.Row="1" Grid.ColumnSpan="2" Text="{Binding EfectivoTexto}" FontSize="14"
+                                                   TextWrapping="Wrap" Foreground="{StaticResource BrushTexto}" Margin="0,2,0,0"/>
                                         <TextBox Grid.Column="1" Style="{StaticResource CampoTexto}" MaxLength="11"
                                                  HorizontalContentAlignment="Right" PreviewTextInput="SoloMonto"
                                                  ToolTip="Vacío = pagó con el efectivo exacto"
                                                  Text="{Binding PagoConTexto, UpdateSourceTrigger=PropertyChanged}"/>
-                                        <TextBlock Grid.Row="1" Text="CAMBIO" FontSize="22" FontWeight="Bold"
+                                        <TextBlock Grid.Row="2" Text="CAMBIO" FontSize="22" FontWeight="Bold"
                                                    Foreground="{StaticResource BrushTexto}" VerticalAlignment="Center"/>
-                                        <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding CambioTexto}"
+                                        <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding CambioTexto}"
                                                    FontSize="34" FontWeight="Bold" HorizontalAlignment="Right"
                                                    Foreground="{StaticResource BrushExito}"/>
                                     </Grid>
@@ -560,12 +559,16 @@
                                             <ItemsControl x:Name="listaPagos" ItemsSource="{Binding Pagos}" Focusable="False">
                                                 <ItemsControl.ItemTemplate>
                                                     <DataTemplate>
-                                                        <Grid Margin="0,0,0,8">
+                                                        <Grid Margin="0,0,0,6">
                                                             <Grid.ColumnDefinitions>
                                                                 <ColumnDefinition Width="*"/>
                                                                 <ColumnDefinition Width="120"/>
                                                                 <ColumnDefinition Width="Auto"/>
                                                             </Grid.ColumnDefinitions>
+                                                            <Grid.RowDefinitions>
+                                                                <RowDefinition Height="Auto"/>
+                                                                <RowDefinition Height="Auto"/>
+                                                            </Grid.RowDefinitions>
                                                             <TextBlock Text="{Binding Nombre}" FontSize="18" FontWeight="SemiBold"
                                                                        Foreground="{StaticResource BrushTexto}" VerticalAlignment="Center"/>
                                                             <TextBox Grid.Column="1" Style="{StaticResource CampoTexto}" MaxLength="11"
@@ -574,6 +577,9 @@
                                                             <Button Grid.Column="2" Content="{Binding TextoBoton}" Width="76" Height="46"
                                                                     FontSize="17" Margin="8,0,0,0" Style="{StaticResource BotonSecundario}"
                                                                     Command="{Binding LlenarCommand}"/>
+                                                            <TextBlock Grid.Row="1" Grid.ColumnSpan="3" Text="{Binding MedioTexto}" FontSize="14"
+                                                                       TextWrapping="Wrap" Foreground="{StaticResource BrushTexto}" Margin="0,2,0,0"
+                                                                       Visibility="{Binding HayMedio, Converter={StaticResource BoolAVisible}}"/>
                                                         </Grid>
                                                     </DataTemplate>
                                                 </ItemsControl.ItemTemplate>

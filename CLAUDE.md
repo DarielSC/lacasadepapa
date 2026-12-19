@@ -114,6 +114,7 @@ Esquema en `Sql/01_esquema_lacasadepapa.sql` (leerlo antes de tocar datos). Tabl
 - "Todo" pone la cuenta entera en un método y vacía los demás; "Resto" completa lo que falta.
 - **Propina:** monto libre en un solo método, aunque ese método no pague la cuenta. Si toda la cuenta va en un método, se propone ese. Se guarda en una sola fila de `pagos`: **sumarla por `metodo_propina`, no por `metodo`**.
 - **"Pagó con"** aparece si se recibe efectivo y debe cubrir efectivo + propina en efectivo. Cambio = pagó con − (efectivo + propina en efectivo). Vacío = efectivo exacto. No se guarda en la base.
+- **Cada medio muestra lo que se recibe de verdad** (pago + propina si va por ahí), en pantalla y en la confirmación: "Cobrar en terminal Clip: $260.00 (incluye propina $80.00)". También si el medio solo lleva la propina.
 - **Transferencia:** el sistema no la verifica; la confirmación pregunta "¿Ya verificaste que llegó la transferencia de $X?" (X incluye la propina por transferencia).
 - **Un cobro no se puede deshacer:** antes de guardar se confirma el desglose.
 - `DatoPago.CobrarAsync` guarda en una transacción: bloquea mesa y cuenta, recalcula el total y, si cambió mientras se cobraba, no guarda nada y actualiza la pantalla.

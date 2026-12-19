@@ -137,7 +137,20 @@ public sealed class CobroViewModel : BaseViewModel
 
     /// <summary>"Pagó con" solo aplica si se recibe efectivo.</summary>
     public bool HayEfectivo => EfectivoARecibir > 0;
-    public string EfectivoTexto => $"Recibir en efectivo: {Formato.Dinero(EfectivoARecibir)}";
+    public string EfectivoTexto
+    {
+        get
+        {
+            var texto = $"Recibir en efectivo: {Formato.Dinero(EfectivoARecibir)}";
+            var cuenta = PagoDe(MetodoPago.Efectivo).Monto;
+            var propina = PropinaEn(MetodoPago.Efectivo);
+            if (propina == 0) return texto;
+            return cuenta == 0
+                ? $"{texto} (solo propina)"
+                : $"{texto} (cuenta {Formato.Dinero(cuenta)} + propina {Formato.Dinero(propina)})";
+        }
+    }
+
     public string CambioTexto => Formato.Dinero(Cambio);
 
     /// <summary>Por qué no se puede cobrar todavía. Vacío si ya se puede.</summary>
@@ -198,6 +211,7 @@ public sealed class CobroViewModel : BaseViewModel
         {
             var otros = Pagos.Where(x => x != p).Sum(x => x.Monto);
             p.TextoBoton = otros > 0 && otros < _total ? "Resto" : "Todo";
+            p.MedioTexto = TextoMedio(p);
         }
         foreach (var opcion in MetodosPropina) opcion.EsSeleccionada = opcion.Metodo == MetodoPropina;
         OnPropertyChanged("");   // todos los totales dependen de todos los campos
@@ -272,6 +286,27 @@ public sealed class CobroViewModel : BaseViewModel
 
     // ---------- Textos ----------
 
+    /// <summary>Lo que se recibe de verdad en ese medio (pago + propina). Vacío si no se recibe nada.</summary>
+    private string TextoMedio(RenglonPagoViewModel p)
+    {
+        var recibir = p.Monto + PropinaEn(p.Metodo);
+        if (recibir == 0) return "";
+        var accion = p.Metodo switch
+        {
+            MetodoPago.Efectivo => "Recibir en efectivo",
+            MetodoPago.Tarjeta => "Cobrar en terminal Clip",
+            _ => $"{p.Nombre} a recibir"
+        };
+        return $"{accion}: {Formato.Dinero(recibir)}{NotaPropina(p)}";
+    }
+
+    private string NotaPropina(RenglonPagoViewModel p)
+    {
+        var propina = PropinaEn(p.Metodo);
+        if (propina == 0) return "";
+        return p.Monto == 0 ? " (solo propina)" : $" (incluye propina {Formato.Dinero(propina)})";
+    }
+
     private string TextoConfirmacion()
     {
         var lineas = new List<string>
@@ -285,13 +320,15 @@ public sealed class CobroViewModel : BaseViewModel
         };
         foreach (var p in Pagos)
         {
-            var propina = PropinaEn(p.Metodo);
-            if (p.Monto > 0 && propina > 0)
-                lineas.Add($"{p.Nombre}: {Formato.Dinero(p.Monto)} + {Formato.Dinero(propina)} propina = {Formato.Dinero(p.Monto + propina)}");
-            else if (p.Monto > 0)
-                lineas.Add($"{p.Nombre}: {Formato.Dinero(p.Monto)}");
-            else if (propina > 0)
-                lineas.Add($"{p.Nombre}: {Formato.Dinero(propina)} (solo propina)");
+            var recibir = p.Monto + PropinaEn(p.Metodo);
+            if (recibir == 0) continue;
+            var monto = Formato.Dinero(recibir);
+            lineas.Add(p.Metodo switch
+            {
+                MetodoPago.Efectivo => $"Efectivo: recibir {monto}",
+                MetodoPago.Tarjeta => $"Clip: cobrar {monto} en la terminal",
+                _ => $"{p.Nombre}: verificar {monto}"
+            } + NotaPropina(p));
         }
         if (HayEfectivo)
             lineas.Add(EscribioPagoCon
@@ -352,6 +389,7 @@ public sealed class RenglonPagoViewModel : BaseViewModel
     private readonly Action _alCambiar;
     private string _montoTexto = "";
     private string _textoBoton = "Todo";
+    private string _medioTexto = "";
 
     public RenglonPagoViewModel(string metodo, Action alCambiar, Action<RenglonPagoViewModel> llenar)
     {
@@ -375,6 +413,15 @@ public sealed class RenglonPagoViewModel : BaseViewModel
         get => _textoBoton;
         set => SetProperty(ref _textoBoton, value);
     }
+
+    /// <summary>Cuánto se cobra realmente en este medio, con la propina si va por aquí.</summary>
+    public string MedioTexto
+    {
+        get => _medioTexto;
+        set { if (SetProperty(ref _medioTexto, value)) OnPropertyChanged(nameof(HayMedio)); }
+    }
+
+    public bool HayMedio => MedioTexto.Length > 0;
 
     public bool EsValido => LectorMonto.Leer(MontoTexto, true, out _);
     public decimal Monto => LectorMonto.Leer(MontoTexto, true, out var m) ? m : 0;
