@@ -39,8 +39,6 @@ public sealed class FilaProducto
 /// </summary>
 public partial class VistaProductos : UserControl
 {
-    private static readonly Regex FormatoMonto = new(@"^\d{1,8}(\.\d{1,2})?$");
-
     private readonly DatoProducto _datos;
     private List<FilaProducto> _todos = [];
 
@@ -218,13 +216,13 @@ public partial class VistaProductos : UserControl
 
         if (nombre.Length < 2) { Mensaje("Escribe el nombre del producto."); txtNombre.Focus(); return; }
         if (categoria.Length < 2) { Mensaje("Escribe o elige la categoría."); cbCategoria.Focus(); return; }
-        if (!LeerMonto(txtPrecio.Text, permitirVacio: false, out var precio))
+        if (!LectorMonto.Leer(txtPrecio.Text, permitirVacio: false, out var precio))
         {
             Mensaje("Escribe el precio de venta en pesos, por ejemplo 45 o 45.50.");
             txtPrecio.Focus();
             return;
         }
-        if (!LeerMonto(txtCosto.Text, permitirVacio: true, out var costo))
+        if (!LectorMonto.Leer(txtCosto.Text, permitirVacio: true, out var costo))
         {
             Mensaje("Escribe el costo en pesos, por ejemplo 20 o 20.50 (déjalo vacío si no lo sabes).");
             txtCosto.Focus();
@@ -303,16 +301,6 @@ public partial class VistaProductos : UserControl
     // ---------- Apoyo ----------
 
     /// <summary>Acepta "45", "45.5", "45.50" o "$45.50". Sin comas, para no confundir miles con decimales.</summary>
-    private static bool LeerMonto(string texto, bool permitirVacio, out decimal monto)
-    {
-        monto = 0;
-        var limpio = texto.Replace("$", "").Trim();
-        if (limpio.Length == 0) return permitirVacio;
-        if (!FormatoMonto.IsMatch(limpio)) return false;
-        monto = decimal.Parse(limpio, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture);
-        return true;
-    }
-
     private void SoloMonto(object sender, TextCompositionEventArgs e)
         => e.Handled = !e.Text.All(c => char.IsDigit(c) || c == '.');
 

@@ -8,9 +8,9 @@ using lacasadepapa.ViewModels;
 namespace lacasadepapa.Vistas;
 
 /// <summary>
-/// Pantalla de Mesas (compleja, MVVM). La lógica está en MesasViewModel y CapturaViewModel;
+/// Pantalla de Mesas (compleja, MVVM). La lógica está en MesasViewModel, CapturaViewModel y CobroViewModel;
 /// aquí solo se asigna el DataContext, se maneja el foco del teclado, se detecta el escáner
-/// y se pregunta por la comanda en curso antes de cambiar de mesa.
+/// y se pregunta por la comanda o el cobro en curso antes de cambiar de mesa.
 /// </summary>
 public partial class VistaMesas : UserControl, IConfirmaSalida
 {
@@ -39,7 +39,7 @@ public partial class VistaMesas : UserControl, IConfirmaSalida
 
     private MesasViewModel? ViewModel => DataContext as MesasViewModel;
 
-    public bool PuedeSalir() => ViewModel?.PuedeSalirDeCaptura() ?? true;
+    public bool PuedeSalir() => ViewModel?.PuedeSalirDelPanel() ?? true;
 
     // =====================================================================
     // Foco
@@ -66,6 +66,17 @@ public partial class VistaMesas : UserControl, IConfirmaSalida
             Dispatcher.BeginInvoke(() => txtBuscar.Focus(), DispatcherPriority.Input);
     }
 
+    /// <summary>Al abrir el cobro, el teclado va al monto en efectivo.</summary>
+    private void PanelCobro_IsVisibleChanged(object sender, DependencyPropertyChangedEventArgs e)
+    {
+        if (e.NewValue is true)
+            Dispatcher.BeginInvoke(() => listaPagos.MoveFocus(new TraversalRequest(FocusNavigationDirection.First)),
+                DispatcherPriority.Input);
+    }
+
+    private void SoloMonto(object sender, TextCompositionEventArgs e)
+        => e.Handled = !e.Text.All(c => char.IsDigit(c) || c == '.');
+
     /// <summary>Flechas en el buscador: cambian el resultado resaltado que agrega Enter.</summary>
     private void TxtBuscar_PreviewKeyDown(object sender, KeyEventArgs e)
     {
@@ -75,23 +86,23 @@ public partial class VistaMesas : UserControl, IConfirmaSalida
     }
 
     // =====================================================================
-    // Cambiar de mesa con una comanda sin confirmar
+    // Cambiar de mesa con una comanda sin confirmar o un cobro a medias
     // =====================================================================
 
     private void ListaMesas_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
-        if (ViewModel is not { EnCaptura: true } vm) return;
+        if (ViewModel is not { PanelOcupado: true } vm) return;
         if (ItemsControl.ContainerFromElement((ItemsControl)sender, (DependencyObject)e.OriginalSource) is not ListBoxItem item)
             return;
-        if (item.DataContext is MesaTarjetaViewModel mesa && mesa != vm.MesaSeleccionada && !vm.PuedeSalirDeCaptura())
+        if (item.DataContext is MesaTarjetaViewModel mesa && mesa != vm.MesaSeleccionada && !vm.PuedeSalirDelPanel())
             e.Handled = true;
     }
 
     private void ListaMesas_PreviewKeyDown(object sender, KeyEventArgs e)
     {
-        if (ViewModel is not { EnCaptura: true } vm) return;
+        if (ViewModel is not { PanelOcupado: true } vm) return;
         var navega = e.Key is Key.Up or Key.Down or Key.Home or Key.End or Key.PageUp or Key.PageDown;
-        if (navega && !vm.PuedeSalirDeCaptura())
+        if (navega && !vm.PuedeSalirDelPanel())
             e.Handled = true;
     }
 

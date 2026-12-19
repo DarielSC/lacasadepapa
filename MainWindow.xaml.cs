@@ -75,7 +75,7 @@ public partial class MainWindow : Window
         AreaContenido.Content = clave switch
         {
             "mesas" => new VistaMesas(new MesasViewModel(_datos.Mesas, _datos.Cuentas, _datos.Productos,
-                _datos.Consumos, new DialogosWpf())),
+                _datos.Consumos, _datos.Pagos, new DialogosWpf())),
             "productos" => new VistaProductos(_datos.Productos),
             "resumen" => new VistaPendiente("Resumen del día", "Ventas, efectivo, tarjeta, propinas y mesas abiertas. Corte a las 23:00."),
             "usuarios" => new VistaUsuarios(_datos.Usuarios),

@@ -1,8 +1,8 @@
 <UserControl x:Class="lacasadepapa.Vistas.VistaMesas"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-    <!-- Pantalla compleja: MVVM. Todo se enlaza a MesasViewModel (y a CapturaViewModel en el panel de captura);
-         el code-behind solo maneja el foco, el escáner y la pregunta antes de salir de una captura. -->
+    <!-- Pantalla compleja: MVVM. Todo se enlaza a MesasViewModel (y a CapturaViewModel o CobroViewModel en su panel);
+         el code-behind solo maneja el foco, el escáner y la pregunta antes de salir de una captura o un cobro. -->
     <UserControl.Resources>
         <BooleanToVisibilityConverter x:Key="BoolAVisible"/>
 
@@ -16,6 +16,20 @@
                                Foreground="{StaticResource BrushTextoSuave}"/>
                 </StackPanel>
             </Button>
+        </DataTemplate>
+
+        <!-- Consumo ya confirmado: en el detalle de la mesa y en el cobro -->
+        <DataTemplate x:Key="PlantillaConsumo">
+            <Grid Margin="0,2">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="{Binding Descripcion}" FontSize="17"
+                           Foreground="{StaticResource BrushTexto}" TextTrimming="CharacterEllipsis"/>
+                <TextBlock Grid.Column="1" Text="{Binding SubtotalTexto}" FontSize="17" Margin="12,0,0,0"
+                           Foreground="{StaticResource BrushTextoSuave}"/>
+            </Grid>
         </DataTemplate>
 
         <ItemsPanelTemplate x:Key="PanelEnFila">
@@ -220,6 +234,7 @@
                                                     <ColumnDefinition Width="*"/>
                                                     <ColumnDefinition Width="Auto"/>
                                                     <ColumnDefinition Width="Auto"/>
+                                                    <ColumnDefinition Width="Auto"/>
                                                 </Grid.ColumnDefinitions>
                                                 <StackPanel Orientation="Horizontal">
                                                     <TextBlock Text="{Binding Nombre}" FontSize="22" FontWeight="Bold"
@@ -235,27 +250,17 @@
                                                            FontWeight="SemiBold" Foreground="{StaticResource BrushTexto}"
                                                            VerticalAlignment="Center"/>
                                                 <Button Grid.Column="2" Content="Capturar" Style="{StaticResource BotonPrincipal}"
-                                                        Width="140" Height="44" Margin="16,0,0,0"
+                                                        Width="120" Height="44" Margin="16,0,0,0"
                                                         Command="{Binding CapturarCommand}"
                                                         Visibility="{Binding PuedeCapturar, Converter={StaticResource BoolAVisible}}"/>
+                                                <Button Grid.Column="3" Content="Cobrar" Style="{StaticResource BotonPrincipal}"
+                                                        Width="120" Height="44" Margin="10,0,0,0"
+                                                        Command="{Binding CobrarCommand}"
+                                                        Visibility="{Binding PuedeCobrar, Converter={StaticResource BoolAVisible}}"/>
                                             </Grid>
 
-                                            <ItemsControl ItemsSource="{Binding Consumos}" Margin="0,8,0,0">
-                                                <ItemsControl.ItemTemplate>
-                                                    <DataTemplate>
-                                                        <Grid Margin="0,2">
-                                                            <Grid.ColumnDefinitions>
-                                                                <ColumnDefinition Width="*"/>
-                                                                <ColumnDefinition Width="Auto"/>
-                                                            </Grid.ColumnDefinitions>
-                                                            <TextBlock Text="{Binding Descripcion}" FontSize="17"
-                                                                       Foreground="{StaticResource BrushTexto}" TextTrimming="CharacterEllipsis"/>
-                                                            <TextBlock Grid.Column="1" Text="{Binding SubtotalTexto}" FontSize="17" Margin="12,0,0,0"
-                                                                       Foreground="{StaticResource BrushTextoSuave}"/>
-                                                        </Grid>
-                                                    </DataTemplate>
-                                                </ItemsControl.ItemTemplate>
-                                            </ItemsControl>
+                                            <ItemsControl ItemsSource="{Binding Consumos}" Margin="0,8,0,0"
+                                                          ItemTemplate="{StaticResource PlantillaConsumo}"/>
                                             <TextBlock Text="Sin consumos todavía" FontSize="16" FontStyle="Italic"
                                                        Foreground="{StaticResource BrushTextoSuave}" Margin="0,4,0,0"
                                                        Visibility="{Binding SinConsumos, Converter={StaticResource BoolAVisible}}"/>
@@ -414,6 +419,193 @@
                                             </ItemsControl>
                                         </ScrollViewer>
                                     </Grid>
+                                </DockPanel>
+                            </Border>
+                        </Grid>
+                    </DockPanel>
+                </Grid>
+
+                <!-- COBRO: reemplaza el detalle mientras se cobra una cuenta -->
+                <Grid Visibility="{Binding EnCobro, Converter={StaticResource BoolAVisible}}"
+                      IsVisibleChanged="PanelCobro_IsVisibleChanged">
+                    <DockPanel DataContext="{Binding CobroActual}">
+                        <Grid DockPanel.Dock="Top" Margin="0,0,0,12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Text="Cobrando" FontSize="16" FontWeight="SemiBold"
+                                           Foreground="{StaticResource BrushTextoSuave}"/>
+                                <TextBlock Style="{StaticResource TituloSeccion}" FontSize="28" TextTrimming="CharacterEllipsis">
+                                    <Run Text="{Binding MesaNombre, Mode=OneWay}"/>
+                                    <Run Text=" · " Foreground="{StaticResource BrushTextoSuave}"/>
+                                    <Run Text="{Binding CuentaNombre, Mode=OneWay}" Foreground="{StaticResource BrushTexto}"/>
+                                </TextBlock>
+                            </StackPanel>
+                            <TextBlock Grid.Column="1" Text="{Binding TotalTexto}" FontSize="38" FontWeight="Bold"
+                                       Foreground="{StaticResource BrushTexto}" VerticalAlignment="Center" Margin="16,0,0,0"/>
+                            <Button Grid.Column="2" Content="Volver" Style="{StaticResource BotonSecundarioGrande}"
+                                    Width="120" VerticalAlignment="Center" Margin="16,0,0,0"
+                                    Command="{Binding VolverCommand}"/>
+                        </Grid>
+
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="20"/>
+                                <ColumnDefinition Width="1.35*"/>
+                            </Grid.ColumnDefinitions>
+
+                            <!-- Consumos y resumen -->
+                            <DockPanel Grid.Column="0" KeyboardNavigation.TabNavigation="Local" KeyboardNavigation.TabIndex="2">
+                                <Border DockPanel.Dock="Bottom" BorderBrush="{StaticResource BrushBorde}"
+                                        BorderThickness="0,2,0,0" Padding="0,10,0,0" Margin="0,8,0,0">
+                                    <Grid>
+                                        <Grid.Resources>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="FontSize" Value="17"/>
+                                                <Setter Property="Margin" Value="0,2"/>
+                                                <Setter Property="Foreground" Value="{StaticResource BrushTexto}"/>
+                                            </Style>
+                                        </Grid.Resources>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition/>
+                                            <RowDefinition/>
+                                            <RowDefinition/>
+                                            <RowDefinition/>
+                                            <RowDefinition/>
+                                        </Grid.RowDefinitions>
+                                        <TextBlock Text="Total de la cuenta"/>
+                                        <TextBlock Grid.Column="1" Text="{Binding TotalTexto}" HorizontalAlignment="Right"/>
+                                        <TextBlock Grid.Row="1" Text="Propina"/>
+                                        <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding PropinaResumen}" HorizontalAlignment="Right"/>
+                                        <TextBlock Grid.Row="2" Text="Total a cobrar" FontWeight="Bold"/>
+                                        <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding TotalACobrarTexto}" FontWeight="Bold"
+                                                   HorizontalAlignment="Right"/>
+                                        <TextBlock Grid.Row="3" Text="Pagado"/>
+                                        <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding PagadoTexto}" HorizontalAlignment="Right"/>
+                                        <TextBlock Grid.Row="4" Text="{Binding PendienteEtiqueta}" FontSize="20" FontWeight="Bold"/>
+                                        <TextBlock Grid.Row="4" Grid.Column="1" Text="{Binding PendienteTexto}" HorizontalAlignment="Right">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock">
+                                                    <Setter Property="FontSize" Value="20"/>
+                                                    <Setter Property="FontWeight" Value="Bold"/>
+                                                    <Setter Property="Margin" Value="0,2"/>
+                                                    <Setter Property="Foreground" Value="{StaticResource BrushPeligro}"/>
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding PagosCuadran}" Value="True">
+                                                            <Setter Property="Foreground" Value="{StaticResource BrushExito}"/>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+                                    </Grid>
+                                </Border>
+                                <!-- Efectivo: aquí para que el cambio siempre se vea, también en pantallas de 768 -->
+                                <Border DockPanel.Dock="Bottom" BorderBrush="{StaticResource BrushBorde}" BorderThickness="0,2,0,0" Padding="0,8,0,0" Margin="0,8,0,0"
+                                        Visibility="{Binding HayEfectivo, Converter={StaticResource BoolAVisible}}">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto" MinWidth="120"/>
+                                        </Grid.ColumnDefinitions>
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto"/>
+                                            <RowDefinition Height="Auto"/>
+                                        </Grid.RowDefinitions>
+                                        <StackPanel VerticalAlignment="Center">
+                                            <TextBlock Text="Pagó con" FontSize="18" FontWeight="SemiBold"
+                                                       Foreground="{StaticResource BrushTexto}"/>
+                                            <TextBlock Text="{Binding EfectivoTexto}" FontSize="14" TextWrapping="Wrap"
+                                                       Foreground="{StaticResource BrushTextoSuave}"/>
+                                        </StackPanel>
+                                        <TextBox Grid.Column="1" Style="{StaticResource CampoTexto}" MaxLength="11"
+                                                 HorizontalContentAlignment="Right" PreviewTextInput="SoloMonto"
+                                                 ToolTip="Vacío = pagó con el efectivo exacto"
+                                                 Text="{Binding PagoConTexto, UpdateSourceTrigger=PropertyChanged}"/>
+                                        <TextBlock Grid.Row="1" Text="CAMBIO" FontSize="22" FontWeight="Bold"
+                                                   Foreground="{StaticResource BrushTexto}" VerticalAlignment="Center"/>
+                                        <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding CambioTexto}"
+                                                   FontSize="34" FontWeight="Bold" HorizontalAlignment="Right"
+                                                   Foreground="{StaticResource BrushExito}"/>
+                                    </Grid>
+                                </Border>
+                                <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+                                    <ItemsControl ItemsSource="{Binding Consumos}" Focusable="False"
+                                                  ItemTemplate="{StaticResource PlantillaConsumo}"/>
+                                </ScrollViewer>
+                            </DockPanel>
+
+                            <!-- Pagos, propina y Cobrar -->
+                            <Border Grid.Column="2" Style="{StaticResource TarjetaCuenta}" Margin="0" Padding="16,12"
+                                    KeyboardNavigation.TabNavigation="Local" KeyboardNavigation.TabIndex="1">
+                                <DockPanel>
+                                    <StackPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
+                                        <TextBlock Text="{Binding Ayuda}" FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap"
+                                                   Foreground="{StaticResource BrushPeligro}" Margin="0,0,0,8"
+                                                   Visibility="{Binding HayAyuda, Converter={StaticResource BoolAVisible}}"/>
+                                        <Button Content="Cobrar" Style="{StaticResource BotonGrande}" Command="{Binding CobrarCommand}"/>
+                                    </StackPanel>
+
+                                    <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False"
+                                                  IsEnabled="{Binding Editable}">
+                                        <StackPanel Margin="0,0,4,0">
+                                            <ItemsControl x:Name="listaPagos" ItemsSource="{Binding Pagos}" Focusable="False">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <Grid Margin="0,0,0,8">
+                                                            <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="*"/>
+                                                                <ColumnDefinition Width="120"/>
+                                                                <ColumnDefinition Width="Auto"/>
+                                                            </Grid.ColumnDefinitions>
+                                                            <TextBlock Text="{Binding Nombre}" FontSize="18" FontWeight="SemiBold"
+                                                                       Foreground="{StaticResource BrushTexto}" VerticalAlignment="Center"/>
+                                                            <TextBox Grid.Column="1" Style="{StaticResource CampoTexto}" MaxLength="11"
+                                                                     HorizontalContentAlignment="Right" PreviewTextInput="SoloMonto"
+                                                                     Text="{Binding MontoTexto, UpdateSourceTrigger=PropertyChanged}"/>
+                                                            <Button Grid.Column="2" Content="{Binding TextoBoton}" Width="76" Height="46"
+                                                                    FontSize="17" Margin="8,0,0,0" Style="{StaticResource BotonSecundario}"
+                                                                    Command="{Binding LlenarCommand}"/>
+                                                        </Grid>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+
+                                            <Border BorderBrush="{StaticResource BrushBorde}" BorderThickness="0,1,0,0" Padding="0,8,0,0">
+                                                <StackPanel>
+                                                    <Grid>
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="*"/>
+                                                            <ColumnDefinition Width="120"/>
+                                                            <ColumnDefinition Width="84"/>
+                                                        </Grid.ColumnDefinitions>
+                                                        <TextBlock Text="Propina" FontSize="18" FontWeight="SemiBold"
+                                                                   Foreground="{StaticResource BrushTexto}" VerticalAlignment="Center"/>
+                                                        <TextBox Grid.Column="1" Style="{StaticResource CampoTexto}" MaxLength="11"
+                                                                 HorizontalContentAlignment="Right" PreviewTextInput="SoloMonto"
+                                                                 Text="{Binding PropinaTexto, UpdateSourceTrigger=PropertyChanged}"/>
+                                                    </Grid>
+                                                    <ItemsControl ItemsSource="{Binding MetodosPropina}" ItemsPanel="{StaticResource PanelEnFila}"
+                                                                  Focusable="False" Margin="0,8,0,0">
+                                                        <ItemsControl.ItemTemplate>
+                                                            <DataTemplate>
+                                                                <Button Style="{StaticResource PestanaCategoria}" FontSize="15"
+                                                                        Content="{Binding Nombre}" Command="{Binding SeleccionarCommand}"/>
+                                                            </DataTemplate>
+                                                        </ItemsControl.ItemTemplate>
+                                                    </ItemsControl>
+                                                </StackPanel>
+                                            </Border>
+                                        </StackPanel>
+                                    </ScrollViewer>
                                 </DockPanel>
                             </Border>
                         </Grid>
