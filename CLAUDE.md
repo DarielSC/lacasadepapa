@@ -96,7 +96,7 @@ Esquema en `Sql/01_esquema_lacasadepapa.sql` (leerlo antes de tocar datos). Tabl
 - **Un renglón por producto por comanda confirmada.** Si después se confirma otra comanda con el mismo producto, va en otro renglón (conserva hora y usuario de cada captura).
 - Si un producto se desactivó antes de confirmar: no se guarda nada y se avisa. Si **cambió el precio** antes de confirmar: no se guarda nada, se avisa y la comanda se actualiza al precio nuevo para revisar el total y volver a confirmar.
 - Confirmar y Descartar se deshabilitan con la comanda vacía; Confirmar se bloquea mientras guarda (doble clic no guarda dos veces). Al guardar: mensaje verde "Comanda guardada: 3 productos, $180.00." y regresa al detalle con el total actualizado.
-- Ya confirmado, un consumo **no se modifica** en la captura: corregirlo es "cancelar consumo" (motivo + PIN del dueño), siguiente paso.
+- Ya confirmado, un consumo **no se modifica** en la captura: corregirlo es "cancelar consumo" (motivo + PIN del dueño), aún sin programar (va después del cobro).
 - Salir con comanda sin confirmar (Listo, otra mesa, abrir mesa, otra pestaña, cerrar sesión, cerrar la ventana) pregunta si se descarta.
 - Sin notas por consumo: la cocina usa la comanda en papel.
 
@@ -140,10 +140,10 @@ Los colores viven en `Recursos/Colores.xaml` y los estilos (BotonNavegacion, Bot
 ## Estado actual
 - **Hecho y probado en la máquina de Dariel:** login (incluye creación del primer dueño y bloqueo por intentos), marco principal con pestañas, pantalla de Usuarios (crear cajero, cambiar PIN, activar/desactivar). El aviso "No puedes desactivarte a ti mismo" ya sale antes del diálogo de confirmación. Pantalla de Productos y `ContenedorDatos`. Pantalla de Mesas paso 1 (MVVM: `ViewModels/MesasViewModel`, `Datos/DatoMesa` y `DatoCuenta`): lista de mesas abiertas, abrir mesa con primera cuenta, agregar cuentas, cerrar mesa.
 - **Script de pruebas** `Sql/pruebas_mesas.sql` creado para probar a mano el cierre de mesas antes de que existan captura, cancelación y cobro.
-- **Hecho, falta probar a mano:** captura de comandas (rama `fase1-captura`): botón "Capturar" por cuenta, panel de captura (categorías, buscador, escáner, comanda con + y −), confirmar en una transacción, consumos confirmados visibles en el detalle de cada cuenta, pregunta antes de salir con comanda sin confirmar. El escáner físico aún no se ha probado: calibrar el umbral con el Steren real.
+- **Hecho y probado a mano:** captura de comandas: botón "Capturar" por cuenta, panel de captura (categorías, buscador, escáner, comanda con + y −), confirmar en una transacción, consumos confirmados visibles en el detalle de cada cuenta, pregunta antes de salir con comanda sin confirmar. Por confirmar: prueba con el Steren real y calibración del umbral.
 - **Menú real cargado** en la base de Dariel con `Sql/03_menu_real.sql`. Los 27 productos nuevos tienen **costo $0**: falta que el dueño los capture.
 - **Logo integrado** en login, marca de agua e ícono.
-- **Siguiente:** probar la captura a mano; luego mover y cancelar consumos (en la pantalla de Mesas), cobro, resumen del día, respaldo a USB con verificación.
+- **Siguiente:** cobro (va primero: sin cobro no se pueden cerrar las mesas con consumos) → mover y cancelar consumos (en la pantalla de Mesas) → resumen del día → respaldo a USB con verificación.
 - **Cosmético pendiente:** estilizar el ComboBox del login, agrandar el texto de introducción, el panel derecho de Usuarios requiere scroll.
 - Por verificar: que el cajero solo vea Mesas, que la bitácora registre, y el prefijo `pbkdf2$` de los PIN.
 
