@@ -55,6 +55,9 @@ public partial class LoginWindow : Window
         PanelPrimerUso.Visibility = modo == Modo.PrimerUso ? Visibility.Visible : Visibility.Collapsed;
         PanelSinConexion.Visibility = modo == Modo.SinConexion ? Visibility.Visible : Visibility.Collapsed;
 
+        // El formulario de primer uso es más alto: con el logo completo no cabe en una pantalla de 768
+        Logo.Width = Logo.Height = modo == Modo.PrimerUso ? 72 : 180;
+
         // Enter activa el botón del panel que se está viendo
         btnEntrar.IsDefault = modo == Modo.Entrada;
         btnCrearDueno.IsDefault = modo == Modo.PrimerUso;

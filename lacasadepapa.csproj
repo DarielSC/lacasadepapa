@@ -6,6 +6,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
+    <ApplicationIcon>Recursos\logo.ico</ApplicationIcon>
   </PropertyGroup>
 
   <ItemGroup>
@@ -20,6 +21,11 @@
     <Folder Include="Modelos\" />
     <Folder Include="Recursos\" />
     <Folder Include="Utilidades\" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Resource Include="Recursos\logo.png" />
+    <Resource Include="Recursos\logo.ico" />
   </ItemGroup>
 
   <ItemGroup>

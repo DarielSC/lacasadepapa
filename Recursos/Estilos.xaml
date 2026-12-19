@@ -7,6 +7,19 @@
     <SolidColorBrush x:Key="BrushPeligroHover" Color="#8E4540"/>
     <SolidColorBrush x:Key="BrushPeligroPress" Color="#7A3A36"/>
 
+    <!-- Logo: logo.png no tiene transparencia (trae pintados los cuadritos del fondo).
+         El Viewbox toma solo el sello y la elipse lo recorta en círculo.
+         La elipse necesita Width y Height: sin ellos mide 0 y no se ve. -->
+    <ImageBrush x:Key="BrushLogo" ImageSource="/lacasadepapa;component/Recursos/logo.png"
+                Viewbox="0.0279,0.1438,0.9431,0.7166" Stretch="Fill"/>
+    <Style x:Key="LogoCircular" TargetType="Ellipse">
+        <Setter Property="Fill" Value="{StaticResource BrushLogo}"/>
+        <Setter Property="HorizontalAlignment" Value="Center"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+        <Setter Property="IsHitTestVisible" Value="False"/>
+        <Setter Property="RenderOptions.BitmapScalingMode" Value="HighQuality"/>
+    </Style>
+
     <!-- Campos de captura: TextBox, PasswordBox y ComboBox -->
     <Style x:Key="CampoTexto" TargetType="Control">
         <Setter Property="FontSize" Value="20"/>

@@ -3,6 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="La Casa de Papá" Width="1200" Height="720" MinWidth="1100" MinHeight="600"
         WindowStartupLocation="CenterScreen" WindowState="Maximized"
+        Icon="/lacasadepapa;component/Recursos/logo.ico"
         Background="{StaticResource BrushFondo}" FontFamily="Segoe UI">
     <Grid>
         <Grid.RowDefinitions>
@@ -47,6 +48,12 @@
                 </StackPanel>
             </Grid>
         </Border>
+
+        <!-- Marca de agua: detrás de las pantallas, no recibe clics -->
+        <Viewbox Grid.Row="1" Stretch="Uniform" MaxWidth="600" MaxHeight="600" Margin="24"
+                 HorizontalAlignment="Center" VerticalAlignment="Center" Opacity="0.07" IsHitTestVisible="False">
+            <Ellipse Style="{StaticResource LogoCircular}" Width="600" Height="600"/>
+        </Viewbox>
 
         <!-- ÁREA DE CONTENIDO: aquí se cargan las pantallas -->
         <ContentControl x:Name="AreaContenido" Grid.Row="1" Margin="24" IsTabStop="False"/>

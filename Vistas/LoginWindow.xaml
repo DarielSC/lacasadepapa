@@ -3,12 +3,12 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="La Casa de Papá" Width="460" SizeToContent="Height"
         WindowStartupLocation="CenterScreen" ResizeMode="NoResize"
+        Icon="/lacasadepapa;component/Recursos/logo.ico"
         Background="{StaticResource BrushFondo}" FontFamily="Segoe UI">
     <Border Margin="24" Padding="32,28" Background="{StaticResource BrushTarjeta}"
             BorderBrush="{StaticResource BrushBorde}" BorderThickness="3" CornerRadius="16">
         <StackPanel>
-            <!-- Cuando se tenga el logo original:
-                 <Image Source="/Recursos/logo.png" Height="120" Margin="0,0,0,12"/> -->
+            <Ellipse x:Name="Logo" Style="{StaticResource LogoCircular}" Width="180" Height="180" Margin="0,0,0,12"/>
             <TextBlock Text="La Casa de Papá" FontFamily="Georgia" FontSize="32" FontWeight="Bold"
                        Foreground="{StaticResource BrushAccion}" HorizontalAlignment="Center"/>
             <TextBlock Text="PLAYA AZUL" FontSize="13" FontWeight="SemiBold"
