@@ -32,7 +32,7 @@ Vistas/        Windows y UserControls (LoginWindow, VistaUsuarios, VistaProducto
 ViewModels/    solo para pantallas complejas
 Utilidades/    HashPin, SesionUsuario, ReglaNegocioException, Registro
 Recursos/      Colores.xaml, Estilos.xaml, logo.png, logo.ico
-Sql/           01_esquema_lacasadepapa.sql, 02_datos_ejemplo_lacasadepapa.sql, 03_menu_real.sql, pruebas_mesas.sql
+Sql/           01_esquema_lacasadepapa.sql, 02_datos_ejemplo_lacasadepapa.sql, 03_menu_real.sql, 04_metodo_transferencia.sql, pruebas_mesas.sql
 ```
 - Piezas compartidas que ya existen (reutilizarlas, no duplicarlas):
   - `ViewModels/BaseViewModel` (INotifyPropertyChanged), `ComandoRelay`, `ComandoAsync`.
@@ -55,6 +55,7 @@ Sql/           01_esquema_lacasadepapa.sql, 02_datos_ejemplo_lacasadepapa.sql, 0
 Esquema en `Sql/01_esquema_lacasadepapa.sql` (leerlo antes de tocar datos). Tablas: version_esquema, configuracion, usuarios, categorias, productos, mesas, cuentas, consumos, pagos, movimientos_inventario, cortes, bitacora.
 - `02_datos_ejemplo_lacasadepapa.sql` son datos **de ejemplo**, no reales.
 - `03_menu_real.sql` carga el menú real (30 productos). Corre una sola vez: se detiene si ya hay un `carga_menu` en la bitácora. Desactiva los productos "(ejemplo)" y las categorías sin productos activos.
+- `04_metodo_transferencia.sql` sube una base de la versión 1 a la 2 (pagos por transferencia, un pago por método en cada cuenta). `01_esquema` ya crea la versión 2. Todo cambio de esquema: script numerado nuevo + `version_esquema` + `01` al día.
 - Categorías inactivas: no salen en el ComboBox de Productos; al guardar un producto con el nombre de una inactiva, se reactiva en vez de crear otra.
 - Claves de `configuracion`: nombre_negocio, hora_corte_dia=23:00, pin_max_intentos=5, pin_bloqueo_minutos=1, respaldo_alerta_horas=24, moneda.
 - El esquema usa CHECKs y un índice único generado (una sola mesa abierta con el mismo nombre; el nombre se puede reutilizar tras cerrarla). No debilitarlos: la app no es la única barrera.
@@ -63,14 +64,15 @@ Esquema en `Sql/01_esquema_lacasadepapa.sql` (leerlo antes de tocar datos). Tabl
 - **Dinero:** `DECIMAL(10,2)` en BD y `decimal` en C#. Nunca `double`. **Cantidades enteras.**
 - **Nada se borra.** Se usan estados: usuarios/productos activo/inactivo, consumos activo/cancelado, cuentas abierta/cerrada/cancelada, mesas **solo** abierta/cerrada (lo dice el esquema, que manda: "cancelada" aplica a cuentas y consumos, no a mesas). Cancelar exige **motivo**.
 - Los **consumos copian precio y costo** del producto al capturarse; cambiar el precio después no altera cuentas pasadas.
-- **Propina libre** (monto que decida el cliente), con método de propina; se permite pago mixto (efectivo/tarjeta Clip).
+- **Propina libre** (monto que decida el cliente), con método de propina; se permite pago mixto (efectivo, tarjeta Clip y transferencia). Ver "Cobro".
 - **PIN:** hash PBKDF2-SHA256 con sal, formato `pbkdf2$120000$sal$hash`. Bloqueo tras 5 intentos fallidos por 1 minuto (valores en `configuracion`).
 - **Bitácora:** registrar acciones relevantes (altas, cambios de precio/costo con detalle, cancelaciones, cambios de PIN, activar/desactivar). Nombres de `accion` en uso (snake_case, reutilizarlos):
   - usuarios: `crear_usuario`, `cambiar_pin`, `activar_usuario`, `desactivar_usuario`, `bloqueo_pin`
   - productos: `crear_categoria`, `activar_categoria` (al guardar un producto en una categoría inactiva), `carga_menu` (script 03), `crear_producto`, `editar_producto`, `cambiar_precio`, `cambiar_costo`
   - mesas: `abrir_mesa`, `agregar_cuenta`, `cerrar_cuenta_vacia`, `cerrar_mesa`
   - consumos: `capturar_consumos` (entidad `cuentas`; detalle con mesa, cuenta, "2× Cerveza, 1× Tacos" y total)
-  - Propuestos en `pruebas_mesas.sql`, aún sin código: `cancelar_consumo`, `cobrar_cuenta` (usar estos al programar esas funciones o cambiar también el script).
+  - cobro: `cobrar_cuenta` (entidad `cuentas`; detalle con mesa, cuenta, total, cada pago y propina con su método)
+  - Propuesto en `pruebas_mesas.sql`, aún sin código: `cancelar_consumo` (usar este al programarlo o cambiar también el script).
 - **Día de operación:** el corte es a las 23:00. Solo define cuándo corta el día, **no** la hora de cierre del negocio.
 - **Transacciones:** toda operación que toque varias tablas va en una transacción (Dapper en las clases `Dato*`; a futuro se pueden pasar a procedimientos almacenados).
 - **Errores:** nunca tragarse excepciones. Reglas de negocio → `ReglaNegocioException` (su mensaje se muestra al usuario). Cualquier otra excepción → mensaje genérico en UI y detalle con `Registro.Error(contexto, ex)` (archivo diario en `Logs/` junto al ejecutable; no depende de MySQL). Nunca mostrar `ex.Message` salvo de `ReglaNegocioException`.
@@ -96,7 +98,7 @@ Esquema en `Sql/01_esquema_lacasadepapa.sql` (leerlo antes de tocar datos). Tabl
 - **Un renglón por producto por comanda confirmada.** Si después se confirma otra comanda con el mismo producto, va en otro renglón (conserva hora y usuario de cada captura).
 - Si un producto se desactivó antes de confirmar: no se guarda nada y se avisa. Si **cambió el precio** antes de confirmar: no se guarda nada, se avisa y la comanda se actualiza al precio nuevo para revisar el total y volver a confirmar.
 - Confirmar y Descartar se deshabilitan con la comanda vacía; Confirmar se bloquea mientras guarda (doble clic no guarda dos veces). Al guardar: mensaje verde "Comanda guardada: 3 productos, $180.00." y regresa al detalle con el total actualizado.
-- Ya confirmado, un consumo **no se modifica** en la captura: corregirlo es "cancelar consumo" (motivo + PIN del dueño), aún sin programar (va después del cobro).
+- Ya confirmado, un consumo **no se modifica** en la captura: corregirlo es "cancelar consumo" (motivo + PIN del dueño), aún sin programar.
 - Salir con comanda sin confirmar (Listo, otra mesa, abrir mesa, otra pestaña, cerrar sesión, cerrar la ventana) pregunta si se descarta.
 - Sin notas por consumo: la cocina usa la comanda en papel.
 
@@ -105,6 +107,17 @@ Esquema en `Sql/01_esquema_lacasadepapa.sql` (leerlo antes de tocar datos). Tabl
 - Es escaneo si 4+ caracteres llegan con ≤ `UmbralMs` entre cada uno y el Enter igual de rápido. Predeterminado 30 ms; se ajusta en `appsettings.json` → `"Escaner": { "UmbralMs": 30 }` (5 a 200) sin recompilar. Cada escaneo detectado, y cada probable intento no detectado, deja una línea con las pausas medidas en `Logs/avisos_*.log`.
 - El Enter de un escaneo **siempre se consume** (no pulsa el botón enfocado ni dispara "Agregar cuenta") y el campo con foco recupera el texto que tenía antes de la ráfaga.
 - Con la captura abierta: código de producto activo suma 1; si no existe o está inactivo, mensaje en la franja y no agrega nada. Con la captura cerrada, el escaneo se ignora en silencio.
+
+## Cobro
+- Por cuenta: "Cobrar" (cuentas abiertas con consumos activos) cambia el panel derecho al cobro (`CobroViewModel`); "Volver" regresa. Cajero y dueño pueden cobrar.
+- Métodos (`MetodoPago`): `efectivo`, `tarjeta` (Clip) y `transferencia`. Máximo **un pago de cada método por cuenta** (índice único `uq_pagos_cuenta_metodo`). Los pagos deben sumar **exactamente** el total de la cuenta.
+- "Todo" pone la cuenta entera en un método y vacía los demás; "Resto" completa lo que falta.
+- **Propina:** monto libre en un solo método, aunque ese método no pague la cuenta. Si toda la cuenta va en un método, se propone ese. Se guarda en una sola fila de `pagos`: **sumarla por `metodo_propina`, no por `metodo`**.
+- **"Pagó con"** aparece si se recibe efectivo y debe cubrir efectivo + propina en efectivo. Cambio = pagó con − (efectivo + propina en efectivo). Vacío = efectivo exacto. No se guarda en la base.
+- **Transferencia:** el sistema no la verifica; la confirmación pregunta "¿Ya verificaste que llegó la transferencia de $X?" (X incluye la propina por transferencia).
+- **Un cobro no se puede deshacer:** antes de guardar se confirma el desglose.
+- `DatoPago.CobrarAsync` guarda en una transacción: bloquea mesa y cuenta, recalcula el total y, si cambió mientras se cobraba, no guarda nada y actualiza la pantalla.
+- Salir con montos escritos pregunta si se descartan. Un escaneo durante el cobro se ignora.
 
 ## Roles (Fase 1)
 - **Cajero:** abre mesas y cuentas, captura comandas, mueve consumos, cobra. Solo ve la pestaña Mesas.
@@ -143,14 +156,16 @@ Los colores viven en `Recursos/Colores.xaml` y los estilos (BotonNavegacion, Bot
 - **Hecho y probado a mano:** captura de comandas: botón "Capturar" por cuenta, panel de captura (categorías, buscador, escáner, comanda con + y −), confirmar en una transacción, consumos confirmados visibles en el detalle de cada cuenta, pregunta antes de salir con comanda sin confirmar. Por confirmar: prueba con el Steren real y calibración del umbral.
 - **Menú real cargado** en la base de Dariel con `Sql/03_menu_real.sql`. Los 27 productos nuevos tienen **costo $0**: falta que el dueño los capture.
 - **Logo integrado** en login, marca de agua e ícono.
-- **Siguiente:** cobro (va primero: sin cobro no se pueden cerrar las mesas con consumos) → mover y cancelar consumos (en la pantalla de Mesas) → resumen del día → respaldo a USB con verificación.
+- **Hecho, falta probar a mano:** cobro por cuenta (rama `fase1-cobro`). La base de Dariel necesita antes `Sql/04_metodo_transferencia.sql`.
+- **Siguiente:** probar el cobro → mover y cancelar consumos (en la pantalla de Mesas) → resumen del día (transferencias **separadas** de efectivo y Clip; propina por `metodo_propina`) → respaldo a USB con verificación.
 - **Cosmético pendiente:** estilizar el ComboBox del login, agrandar el texto de introducción, el panel derecho de Usuarios requiere scroll.
 - Por verificar: que el cajero solo vea Mesas, que la bitácora registre, y el prefijo `pbkdf2$` de los PIN.
 
 ## Pendientes de negocio (no inventar)
 - Costos reales de los productos del menú (hoy en $0).
 - Archivo original del logo con fondo transparente (el actual no lo tiene).
-- Manejo de cortesías.
+- Manejo de cortesías (hoy una cuenta con consumos que suman $0 no se puede cobrar e impide cerrar la mesa).
+- Corregir un cobro equivocado: requiere cambio al esquema, función del dueño con PIN.
 - Si el cajero ve o no el Resumen del día (hoy: no).
 - Procedimiento escrito del dueño si MySQL no arranca.
 - Pedidos desde el celular: clientes o meseros.
