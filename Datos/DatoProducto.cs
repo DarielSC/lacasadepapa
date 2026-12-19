@@ -78,7 +78,8 @@ public class DatoProducto
     // =====================================================================
 
     /// <summary>
-    /// Crea el producto (Id = 0) o lo edita. La categoría se busca por nombre y se crea si no existe.
+    /// Crea el producto (Id = 0) o lo edita. La categoría se busca por nombre: se crea si no existe
+    /// y se reactiva si estaba inactiva.
     /// Devuelve el id del producto.
     /// </summary>
     public async Task<int> GuardarAsync(Producto producto, int actorId)
@@ -200,7 +201,16 @@ public class DatoProducto
         // Igual que los productos: "bebidas" encuentra "Bebidas"
         var id = await conn.ExecuteScalarAsync<int?>(
             "SELECT id FROM categorias WHERE nombre = @nombre FOR UPDATE", new { nombre }, tx);
-        if (id is not null) return id.Value;
+        if (id is not null)
+        {
+            // El formulario solo lista las activas; si escribieron una inactiva, se reactiva
+            var reactivadas = await conn.ExecuteAsync(
+                "UPDATE categorias SET activa = 1 WHERE id = @id AND activa = 0", new { id }, tx);
+            if (reactivadas > 0)
+                await RegistrarBitacoraAsync(conn, tx, actorId, "activar_categoria", "categorias", id.Value,
+                    $"Categoría reactivada: {nombre}");
+            return id.Value;
+        }
 
         await conn.ExecuteAsync("INSERT INTO categorias (nombre) VALUES (@nombre)", new { nombre }, tx);
         var nuevoId = (int)await conn.ExecuteScalarAsync<long>("SELECT LAST_INSERT_ID()", transaction: tx);

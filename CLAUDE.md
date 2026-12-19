@@ -31,8 +31,8 @@ Logica/        reglas de negocio
 Vistas/        Windows y UserControls (LoginWindow, VistaUsuarios, VistaProductos...)
 ViewModels/    solo para pantallas complejas
 Utilidades/    HashPin, SesionUsuario, ReglaNegocioException, Registro
-Recursos/      Colores.xaml, Estilos.xaml
-Sql/           01_esquema_lacasadepapa.sql, 02_datos_ejemplo_lacasadepapa.sql, pruebas_mesas.sql
+Recursos/      Colores.xaml, Estilos.xaml, logo.png, logo.ico
+Sql/           01_esquema_lacasadepapa.sql, 02_datos_ejemplo_lacasadepapa.sql, 03_menu_real.sql, pruebas_mesas.sql
 ```
 - Piezas compartidas que ya existen (reutilizarlas, no duplicarlas):
   - `ViewModels/BaseViewModel` (INotifyPropertyChanged), `ComandoRelay`, `ComandoAsync`.
@@ -54,6 +54,8 @@ Sql/           01_esquema_lacasadepapa.sql, 02_datos_ejemplo_lacasadepapa.sql, p
 ## Base de datos
 Esquema en `Sql/01_esquema_lacasadepapa.sql` (leerlo antes de tocar datos). Tablas: version_esquema, configuracion, usuarios, categorias, productos, mesas, cuentas, consumos, pagos, movimientos_inventario, cortes, bitacora.
 - `02_datos_ejemplo_lacasadepapa.sql` son datos **de ejemplo**, no reales.
+- `03_menu_real.sql` carga el menú real (30 productos). Corre una sola vez: se detiene si ya hay un `carga_menu` en la bitácora. Desactiva los productos "(ejemplo)" y las categorías sin productos activos.
+- Categorías inactivas: no salen en el ComboBox de Productos; al guardar un producto con el nombre de una inactiva, se reactiva en vez de crear otra.
 - Claves de `configuracion`: nombre_negocio, hora_corte_dia=23:00, pin_max_intentos=5, pin_bloqueo_minutos=1, respaldo_alerta_horas=24, moneda.
 - El esquema usa CHECKs y un índice único generado (una sola mesa abierta con el mismo nombre; el nombre se puede reutilizar tras cerrarla). No debilitarlos: la app no es la única barrera.
 
@@ -65,7 +67,7 @@ Esquema en `Sql/01_esquema_lacasadepapa.sql` (leerlo antes de tocar datos). Tabl
 - **PIN:** hash PBKDF2-SHA256 con sal, formato `pbkdf2$120000$sal$hash`. Bloqueo tras 5 intentos fallidos por 1 minuto (valores en `configuracion`).
 - **Bitácora:** registrar acciones relevantes (altas, cambios de precio/costo con detalle, cancelaciones, cambios de PIN, activar/desactivar). Nombres de `accion` en uso (snake_case, reutilizarlos):
   - usuarios: `crear_usuario`, `cambiar_pin`, `activar_usuario`, `desactivar_usuario`, `bloqueo_pin`
-  - productos: `crear_categoria`, `crear_producto`, `editar_producto`, `cambiar_precio`, `cambiar_costo`
+  - productos: `crear_categoria`, `activar_categoria` (al guardar un producto en una categoría inactiva), `carga_menu` (script 03), `crear_producto`, `editar_producto`, `cambiar_precio`, `cambiar_costo`
   - mesas: `abrir_mesa`, `agregar_cuenta`, `cerrar_cuenta_vacia`, `cerrar_mesa`
   - consumos: `capturar_consumos` (entidad `cuentas`; detalle con mesa, cuenta, "2× Cerveza, 1× Tacos" y total)
   - Propuestos en `pruebas_mesas.sql`, aún sin código: `cancelar_consumo`, `cobrar_cuenta` (usar estos al programar esas funciones o cambiar también el script).
@@ -125,6 +127,11 @@ Esquema en `Sql/01_esquema_lacasadepapa.sql` (leerlo antes de tocar datos). Tabl
 | Fila hover | `#F1E6CC` |
 Los colores viven en `Recursos/Colores.xaml` y los estilos (BotonNavegacion, BotonBarra, BotonPeligro, BotonSecundario...) en `Recursos/Estilos.xaml`. No poner colores sueltos en las vistas.
 
+### Logo
+- `logo.png` **no tiene transparencia real** (los cuadritos del fondo son parte de la imagen). `BrushLogo` y el estilo `LogoCircular` (`Estilos.xaml`) recortan el sello en círculo; el `Viewbox` del recorte está **ajustado a esta imagen**: si se cambia el archivo, ajustarlo y regenerar `logo.ico`.
+- Usos: login (180 px; 72 px en "Primer uso" para que quepa en pantallas de 768), ícono de las ventanas y del `.exe`, y marca de agua en `MainWindow` (opacidad 0.07, sin clics).
+- La marca de agua casi no se ve detrás de las tarjetas y **así se queda**: no hacer translúcidas las tarjetas.
+
 ## Fases
 - **Fase 1:** login con PIN, lista de mesas abiertas, cuentas, captura por botón / buscador / escáner, mover y cancelar consumos, cobro (propina libre, mixto, Clip manual), productos, resumen del día, respaldo a USB revisado por el dueño.
 - **Fase 2:** inventario (entradas con escáner), dividir producto, corte formal, alertas de stock.
@@ -134,13 +141,15 @@ Los colores viven en `Recursos/Colores.xaml` y los estilos (BotonNavegacion, Bot
 - **Hecho y probado en la máquina de Dariel:** login (incluye creación del primer dueño y bloqueo por intentos), marco principal con pestañas, pantalla de Usuarios (crear cajero, cambiar PIN, activar/desactivar). El aviso "No puedes desactivarte a ti mismo" ya sale antes del diálogo de confirmación. Pantalla de Productos y `ContenedorDatos`. Pantalla de Mesas paso 1 (MVVM: `ViewModels/MesasViewModel`, `Datos/DatoMesa` y `DatoCuenta`): lista de mesas abiertas, abrir mesa con primera cuenta, agregar cuentas, cerrar mesa.
 - **Script de pruebas** `Sql/pruebas_mesas.sql` creado para probar a mano el cierre de mesas antes de que existan captura, cancelación y cobro.
 - **Hecho, falta probar a mano:** captura de comandas (rama `fase1-captura`): botón "Capturar" por cuenta, panel de captura (categorías, buscador, escáner, comanda con + y −), confirmar en una transacción, consumos confirmados visibles en el detalle de cada cuenta, pregunta antes de salir con comanda sin confirmar. El escáner físico aún no se ha probado: calibrar el umbral con el Steren real.
+- **Menú real cargado** en la base de Dariel con `Sql/03_menu_real.sql`. Los 27 productos nuevos tienen **costo $0**: falta que el dueño los capture.
+- **Logo integrado** en login, marca de agua e ícono.
 - **Siguiente:** probar la captura a mano; luego mover y cancelar consumos (en la pantalla de Mesas), cobro, resumen del día, respaldo a USB con verificación.
 - **Cosmético pendiente:** estilizar el ComboBox del login, agrandar el texto de introducción, el panel derecho de Usuarios requiere scroll.
 - Por verificar: que el cajero solo vea Mesas, que la bitácora registre, y el prefijo `pbkdf2$` de los PIN.
 
 ## Pendientes de negocio (no inventar)
-- Lista real de productos y precios.
-- Archivo original del logo.
+- Costos reales de los productos del menú (hoy en $0).
+- Archivo original del logo con fondo transparente (el actual no lo tiene).
 - Manejo de cortesías.
 - Si el cajero ve o no el Resumen del día (hoy: no).
 - Procedimiento escrito del dueño si MySQL no arranca.
