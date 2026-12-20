@@ -1,0 +1,275 @@
+<UserControl x:Class="lacasadepapa.Vistas.VistaResumen"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- Pantalla simple (code-behind), solo lectura y solo dueño. Los datos vienen de DatoResumen. -->
+    <UserControl.Resources>
+        <Style x:Key="Tarjeta" TargetType="Border" BasedOn="{StaticResource TarjetaCuenta}">
+            <Setter Property="Margin" Value="0,0,12,0"/>
+            <Setter Property="Padding" Value="14,8"/>
+        </Style>
+        <Style x:Key="EtiquetaTarjeta" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="15"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Foreground" Value="{StaticResource BrushTextoSuave}"/>
+        </Style>
+        <Style x:Key="ValorTarjeta" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="26"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="Foreground" Value="{StaticResource BrushTexto}"/>
+        </Style>
+        <Style x:Key="NotaTarjeta" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Foreground" Value="{StaticResource BrushTextoSuave}"/>
+            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+        </Style>
+        <Style x:Key="TituloBloque" TargetType="TextBlock" BasedOn="{StaticResource TituloSeccion}">
+            <Setter Property="FontSize" Value="22"/>
+            <Setter Property="Margin" Value="0,0,0,8"/>
+        </Style>
+        <Style x:Key="Celda" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="16"/>
+            <Setter Property="Foreground" Value="{StaticResource BrushTexto}"/>
+            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style x:Key="Encabezado" TargetType="TextBlock" BasedOn="{StaticResource Celda}">
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Foreground" Value="{StaticResource BrushTextoSuave}"/>
+        </Style>
+        <Style x:Key="TextoSinDatos" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="16"/>
+            <Setter Property="FontStyle" Value="Italic"/>
+            <Setter Property="Foreground" Value="{StaticResource BrushTextoSuave}"/>
+        </Style>
+        <Style x:Key="BotonFlecha" TargetType="Button" BasedOn="{StaticResource BotonSecundario}">
+            <Setter Property="Width" Value="52"/>
+            <Setter Property="Height" Value="46"/>
+            <Setter Property="FontSize" Value="22"/>
+        </Style>
+    </UserControl.Resources>
+
+    <Border Background="{StaticResource BrushTarjeta}" BorderBrush="{StaticResource BrushBorde}"
+            BorderThickness="2" CornerRadius="14" Padding="20,14">
+        <DockPanel>
+            <!-- Día elegido y navegación -->
+            <Grid DockPanel.Dock="Top" Margin="0,0,0,10">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock x:Name="txtTitulo" Text="Resumen del día" Style="{StaticResource TituloSeccion}"
+                               TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock x:Name="txtRango" FontSize="15" Foreground="{StaticResource BrushTextoSuave}"
+                               TextTrimming="CharacterEllipsis"/>
+                </StackPanel>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button x:Name="btnAnterior" Content="←" Style="{StaticResource BotonFlecha}" ToolTip="Día anterior"
+                            Click="BtnAnterior_Click"/>
+                    <DatePicker x:Name="dpDia" Width="170" Height="46" Margin="8,0" FontSize="18"
+                                VerticalContentAlignment="Center" SelectedDateFormat="Short"
+                                Background="{StaticResource BrushCampo}" BorderBrush="{StaticResource BrushBorde}"
+                                SelectedDateChanged="DpDia_SelectedDateChanged"/>
+                    <Button x:Name="btnSiguiente" Content="→" Style="{StaticResource BotonFlecha}" ToolTip="Día siguiente"
+                            Click="BtnSiguiente_Click"/>
+                    <Button x:Name="btnHoy" Content="Hoy" Style="{StaticResource BotonSecundario}" Width="90" Height="46"
+                            Margin="8,0,0,0" Click="BtnHoy_Click"/>
+                </StackPanel>
+            </Grid>
+
+            <TextBlock x:Name="txtMensaje" DockPanel.Dock="Top" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap"
+                       Foreground="{StaticResource BrushPeligro}" Margin="0,0,0,8" Visibility="Collapsed"/>
+
+            <!-- Totales: siempre visibles -->
+            <UniformGrid x:Name="panelTotales" DockPanel.Dock="Top" Rows="1" Margin="0,0,-12,12">
+                <Border Style="{StaticResource Tarjeta}">
+                    <StackPanel>
+                        <TextBlock Text="Vendido" Style="{StaticResource EtiquetaTarjeta}"/>
+                        <TextBlock x:Name="txtVendido" Style="{StaticResource ValorTarjeta}"/>
+                        <TextBlock Text="Sin propina" Style="{StaticResource NotaTarjeta}"/>
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource Tarjeta}">
+                    <StackPanel>
+                        <TextBlock Text="Cuentas cobradas" Style="{StaticResource EtiquetaTarjeta}"/>
+                        <TextBlock x:Name="txtCuentas" Style="{StaticResource ValorTarjeta}"/>
+                        <TextBlock x:Name="txtTicket" Style="{StaticResource NotaTarjeta}"/>
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource Tarjeta}">
+                    <StackPanel>
+                        <TextBlock Text="Propinas" Style="{StaticResource EtiquetaTarjeta}"/>
+                        <TextBlock x:Name="txtPropinas" Style="{StaticResource ValorTarjeta}"/>
+                        <TextBlock Text="Todos los métodos" Style="{StaticResource NotaTarjeta}"/>
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource Tarjeta}">
+                    <StackPanel>
+                        <TextBlock Text="Efectivo en caja" Style="{StaticResource EtiquetaTarjeta}"/>
+                        <TextBlock x:Name="txtCaja" Style="{StaticResource ValorTarjeta}"/>
+                        <TextBlock Text="Cobrado + propinas en efectivo" Style="{StaticResource NotaTarjeta}"/>
+                    </StackPanel>
+                </Border>
+                <Border x:Name="bordeGanancia" Style="{StaticResource Tarjeta}">
+                    <StackPanel>
+                        <TextBlock Text="Ganancia estimada" Style="{StaticResource EtiquetaTarjeta}"/>
+                        <TextBlock x:Name="txtGanancia" Style="{StaticResource ValorTarjeta}"/>
+                        <TextBlock x:Name="txtGananciaNota" Style="{StaticResource NotaTarjeta}"/>
+                    </StackPanel>
+                </Border>
+            </UniformGrid>
+
+            <ScrollViewer x:Name="scroll" VerticalScrollBarVisibility="Auto">
+                <StackPanel Margin="0,0,8,0">
+                    <!-- Productos sin costo: la ganancia no es confiable -->
+                    <Border x:Name="avisoSinCosto" BorderBrush="{StaticResource BrushPeligro}" BorderThickness="2"
+                            CornerRadius="12" Background="{StaticResource BrushCampo}" Padding="14,10" Margin="0,0,0,12">
+                        <StackPanel>
+                            <TextBlock x:Name="txtSinCosto" FontSize="17" FontWeight="SemiBold" TextWrapping="Wrap"
+                                       Foreground="{StaticResource BrushPeligro}"/>
+                            <TextBlock x:Name="txtSinCostoLista" FontSize="15" TextWrapping="Wrap" Margin="0,4,0,0"
+                                       Foreground="{StaticResource BrushTexto}"/>
+                        </StackPanel>
+                    </Border>
+
+                    <TextBlock x:Name="txtDescuadre" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,12"
+                               Foreground="{StaticResource BrushPeligro}"/>
+
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="20"/>
+                            <ColumnDefinition Width="1.3*"/>
+                        </Grid.ColumnDefinitions>
+
+                        <StackPanel>
+                            <!-- Por método -->
+                            <Border Style="{StaticResource TarjetaCuenta}">
+                                <StackPanel>
+                                    <TextBlock Text="Por método" Style="{StaticResource TituloBloque}"/>
+                                    <Grid Margin="0,0,0,4">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="100"/>
+                                            <ColumnDefinition Width="90"/>
+                                            <ColumnDefinition Width="100"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="Método" Style="{StaticResource Encabezado}"/>
+                                        <TextBlock Grid.Column="1" Text="Cobrado" Style="{StaticResource Encabezado}" TextAlignment="Right"/>
+                                        <TextBlock Grid.Column="2" Text="Propina" Style="{StaticResource Encabezado}" TextAlignment="Right"/>
+                                        <TextBlock Grid.Column="3" Text="Total" Style="{StaticResource Encabezado}" TextAlignment="Right"/>
+                                    </Grid>
+                                    <ItemsControl x:Name="listaMetodos" Focusable="False">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Grid Margin="0,3">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="*"/>
+                                                        <ColumnDefinition Width="100"/>
+                                                        <ColumnDefinition Width="90"/>
+                                                        <ColumnDefinition Width="100"/>
+                                                    </Grid.ColumnDefinitions>
+                                                    <TextBlock Text="{Binding Nombre}" Style="{StaticResource Celda}" FontWeight="{Binding Peso}"/>
+                                                    <TextBlock Grid.Column="1" Text="{Binding Cobrado}" Style="{StaticResource Celda}"
+                                                               FontWeight="{Binding Peso}" TextAlignment="Right"/>
+                                                    <TextBlock Grid.Column="2" Text="{Binding Propina}" Style="{StaticResource Celda}"
+                                                               FontWeight="{Binding Peso}" TextAlignment="Right"/>
+                                                    <TextBlock Grid.Column="3" Text="{Binding Total}" Style="{StaticResource Celda}"
+                                                               FontWeight="{Binding Peso}" TextAlignment="Right"/>
+                                                </Grid>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                    <TextBlock x:Name="txtCajaDetalle" FontSize="14" TextWrapping="Wrap" Margin="0,8,0,0"
+                                               Foreground="{StaticResource BrushTextoSuave}"/>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- Lo que sigue abierto (solo hoy) -->
+                            <Border x:Name="bordePendientes" Style="{StaticResource TarjetaCuenta}">
+                                <StackPanel>
+                                    <TextBlock Text="Pendiente ahora" Style="{StaticResource TituloBloque}"/>
+                                    <TextBlock x:Name="txtPendientes" FontSize="16" TextWrapping="Wrap"
+                                               Foreground="{StaticResource BrushTexto}"/>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+
+                        <!-- Productos más vendidos -->
+                        <Border Grid.Column="2" Style="{StaticResource TarjetaCuenta}">
+                            <StackPanel>
+                                <TextBlock Text="Productos más vendidos" Style="{StaticResource TituloBloque}"/>
+                                <Grid Margin="0,0,0,4">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="0.6*"/>
+                                        <ColumnDefinition Width="70"/>
+                                        <ColumnDefinition Width="100"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="Producto" Style="{StaticResource Encabezado}"/>
+                                    <TextBlock Grid.Column="1" Text="Categoría" Style="{StaticResource Encabezado}" Margin="8,0,0,0"/>
+                                    <TextBlock Grid.Column="2" Text="Cantidad" Style="{StaticResource Encabezado}" TextAlignment="Right"/>
+                                    <TextBlock Grid.Column="3" Text="Monto" Style="{StaticResource Encabezado}" TextAlignment="Right"/>
+                                </Grid>
+                                <ItemsControl x:Name="listaProductos" Focusable="False">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Grid Margin="0,3">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="0.6*"/>
+                                                    <ColumnDefinition Width="70"/>
+                                                    <ColumnDefinition Width="100"/>
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Text="{Binding Nombre}" Style="{StaticResource Celda}" ToolTip="{Binding Nombre}"/>
+                                                <TextBlock Grid.Column="1" Text="{Binding Categoria}" Style="{StaticResource Celda}"
+                                                           Margin="8,0,0,0" Foreground="{StaticResource BrushTextoSuave}"/>
+                                                <TextBlock Grid.Column="2" Text="{Binding Cantidad}" Style="{StaticResource Celda}" TextAlignment="Right"/>
+                                                <TextBlock Grid.Column="3" Text="{Binding Monto}" Style="{StaticResource Celda}" TextAlignment="Right"/>
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <TextBlock x:Name="txtSinProductos" Text="Sin cobros este día." Style="{StaticResource TextoSinDatos}"/>
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+
+                    <!-- Cancelaciones del día -->
+                    <Border Style="{StaticResource TarjetaCuenta}">
+                        <StackPanel>
+                            <Grid>
+                                <TextBlock Text="Cancelaciones" Style="{StaticResource TituloBloque}"/>
+                                <TextBlock x:Name="txtTotalCancelado" FontSize="18" FontWeight="SemiBold" HorizontalAlignment="Right"
+                                           VerticalAlignment="Top" Foreground="{StaticResource BrushTexto}"/>
+                            </Grid>
+                            <ItemsControl x:Name="listaCancelaciones" Focusable="False">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Grid Margin="0,4">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="110"/>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="100"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="{Binding Hora}" Style="{StaticResource Celda}" VerticalAlignment="Top"/>
+                                            <StackPanel Grid.Column="1">
+                                                <TextBlock Text="{Binding Que}" Style="{StaticResource Celda}"/>
+                                                <TextBlock Text="{Binding Quien}" FontSize="14" TextWrapping="Wrap"
+                                                           Foreground="{StaticResource BrushTextoSuave}"/>
+                                            </StackPanel>
+                                            <TextBlock Grid.Column="2" Text="{Binding Monto}" Style="{StaticResource Celda}"
+                                                       TextAlignment="Right" VerticalAlignment="Top"/>
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <TextBlock x:Name="txtSinCancelaciones" Text="Sin cancelaciones este día." Style="{StaticResource TextoSinDatos}"/>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </ScrollViewer>
+        </DockPanel>
+    </Border>
+</UserControl>

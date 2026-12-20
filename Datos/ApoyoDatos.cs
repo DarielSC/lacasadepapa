@@ -31,6 +31,15 @@ internal static class ApoyoDatos
             throw new ReglaNegocioException("Tu usuario ya no está activo. Cierra sesión y vuelve a entrar.");
     }
 
+    /// <summary>Comprueba en la base de datos que quien hace la operación es un dueño activo.</summary>
+    public static async Task ExigirDuenoAsync(MySqlConnection conn, IDbTransaction tx, int actorId, string mensaje)
+    {
+        var rol = await conn.ExecuteScalarAsync<string?>(
+            "SELECT rol FROM usuarios WHERE id = @actorId AND activo = 1", new { actorId }, tx);
+        if (rol != "dueno")
+            throw new ReglaNegocioException(mensaje);
+    }
+
     public static Task RegistrarBitacoraAsync(MySqlConnection conn, IDbTransaction tx,
         int usuarioId, string accion, string entidad, long entidadId, string detalle)
         => conn.ExecuteAsync(

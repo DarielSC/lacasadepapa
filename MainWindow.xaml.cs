@@ -77,7 +77,7 @@ public partial class MainWindow : Window
             "mesas" => new VistaMesas(new MesasViewModel(_datos.Mesas, _datos.Cuentas, _datos.Productos,
                 _datos.Consumos, _datos.Pagos, _datos.Usuarios, new DialogosWpf())),
             "productos" => new VistaProductos(_datos.Productos),
-            "resumen" => new VistaPendiente("Resumen del día", "Ventas, efectivo, tarjeta, propinas y mesas abiertas. Corte a las 23:00."),
+            "resumen" => new VistaResumen(_datos.Resumen),
             "usuarios" => new VistaUsuarios(_datos.Usuarios),
             _ => AreaContenido.Content
         };
