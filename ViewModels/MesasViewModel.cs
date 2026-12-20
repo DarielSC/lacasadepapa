@@ -22,6 +22,8 @@ public sealed class MesasViewModel : BaseViewModel
     private MesaTarjetaViewModel? _mesaSeleccionada;
     private CapturaViewModel? _capturaActual;
     private CobroViewModel? _cobroActual;
+    private MoverConsumosViewModel? _moverActual;
+    private CuentaViewModel? _cuentaConSeleccion;
     private bool _formularioAbrirVisible;
     private string _nombreMesaNueva = "";
     private string _nombreCuentaNueva = "";
@@ -56,6 +58,8 @@ public sealed class MesasViewModel : BaseViewModel
         AgregarCuentaCommand = new ComandoAsync(AgregarCuentaAsync,
             () => !Ocupado && HaySeleccion && !string.IsNullOrWhiteSpace(NombreCuentaAgregar));
         CerrarMesaCommand = new ComandoAsync(CerrarMesaAsync, () => !Ocupado && HaySeleccion);
+        MoverConsumosCommand = new ComandoRelay(AbrirMover, () => !Ocupado && HayDestino);
+        QuitarSeleccionCommand = new ComandoRelay(QuitarSeleccion);
     }
 
     private static int ActorId => SesionUsuario.Actual?.Id ?? 0;
@@ -77,6 +81,7 @@ public sealed class MesasViewModel : BaseViewModel
             // La vista ya preguntó si se descarta lo que hay en el panel (PuedeSalirDelPanel); al recargar la misma mesa, sigue
             if (CapturaActual is { } captura && value?.Id != captura.MesaId) CerrarCaptura();
             if (CobroActual is { } cobro && value?.Id != cobro.MesaId) CobroActual = null;
+            if (MoverActual is { } mover && value?.Id != mover.MesaId) MoverActual = null;
             OnPropertyChanged(nameof(HaySeleccion));
             OnPropertyChanged(nameof(MostrarVacioDetalle));
             OnPropertyChanged(nameof(MostrarDetalle));
@@ -116,12 +121,50 @@ public sealed class MesasViewModel : BaseViewModel
         }
     }
 
+    /// <summary>Panel para mover consumos (reemplaza el detalle de la mesa). Null si está cerrado.</summary>
+    public MoverConsumosViewModel? MoverActual
+    {
+        get => _moverActual;
+        private set
+        {
+            if (!SetProperty(ref _moverActual, value)) return;
+            OnPropertyChanged(nameof(EnMover));
+            OnPropertyChanged(nameof(MostrarDetalle));
+        }
+    }
+
     public bool EnCaptura => CapturaActual is not null;
     public bool EnCobro => CobroActual is not null;
+    public bool EnMover => MoverActual is not null;
 
-    /// <summary>El panel derecho está en captura o en cobro: antes de salir hay que preguntar (PuedeSalirDelPanel).</summary>
-    public bool PanelOcupado => EnCaptura || EnCobro;
+    /// <summary>El panel derecho no muestra el detalle: antes de salir hay que pasar por PuedeSalirDelPanel.</summary>
+    public bool PanelOcupado => EnCaptura || EnCobro || EnMover;
     public bool MostrarDetalle => HaySeleccion && !PanelOcupado;
+
+    /// <summary>La única cuenta con consumos marcados. Null si no hay ninguno.</summary>
+    public CuentaViewModel? CuentaConSeleccion
+    {
+        get => _cuentaConSeleccion;
+        private set
+        {
+            _cuentaConSeleccion = value;
+            // Sin comparar: al marcar otro consumo es la misma cuenta, pero cambian los textos y los botones
+            OnPropertyChanged(nameof(CuentaConSeleccion));
+            OnPropertyChanged(nameof(HayConsumosMarcados));
+            OnPropertyChanged(nameof(TextoSeleccion));
+            OnPropertyChanged(nameof(AyudaSeleccion));
+            MoverConsumosCommand.Notificar();
+        }
+    }
+
+    /// <summary>Con consumos marcados, la barra de selección ocupa el lugar de "Nueva cuenta" y "Cerrar mesa".</summary>
+    public bool HayConsumosMarcados => CuentaConSeleccion is not null;
+    public string TextoSeleccion => CuentaConSeleccion?.SeleccionTexto ?? "";
+    private bool HayDestino => CuentaConSeleccion is { } origen && Destinos(origen).Any();
+
+    public string AyudaSeleccion => HayConsumosMarcados && !HayDestino
+        ? "Para mover hace falta otra cuenta abierta en esta mesa."
+        : "";
 
     public string TextoVacioDetalle => HayMesas
         ? "Elige una mesa de la izquierda para ver sus cuentas."
@@ -191,6 +234,8 @@ public sealed class MesasViewModel : BaseViewModel
     public ComandoAsync AbrirMesaCommand { get; }
     public ComandoAsync AgregarCuentaCommand { get; }
     public ComandoAsync CerrarMesaCommand { get; }
+    public ComandoRelay MoverConsumosCommand { get; }
+    public ComandoRelay QuitarSeleccionCommand { get; }
 
     private void MostrarAbrirMesa()
     {
@@ -274,6 +319,17 @@ public sealed class MesasViewModel : BaseViewModel
             CobroActual = null;
             return true;
         }
+        if (MoverActual is { } mover)
+        {
+            // Solo se perdería la selección: no se pregunta
+            if (mover.Ocupado)
+            {
+                Error("Espera a que se muevan los consumos.");
+                return false;
+            }
+            MoverActual = null;
+            return true;
+        }
         if (CapturaActual is not { } captura) return true;
         if (!captura.PuedeDescartar()) return false;
         CerrarCaptura();
@@ -332,7 +388,38 @@ public sealed class MesasViewModel : BaseViewModel
             alSalir: () => { CobroActual = null; Mensaje = ""; _ = RecargarTrasPanelAsync("", false); });
     }
 
-    /// <summary>Mensajes de la captura en la misma franja. Texto vacío = limpiar la franja.</summary>
+    // =====================================================================
+    // Mover consumos
+    // =====================================================================
+
+    /// <summary>Se marcó o desmarcó un consumo. Solo una cuenta a la vez: marcar en otra limpia la anterior.</summary>
+    private void AlCambiarSeleccion(CuentaViewModel cuenta)
+    {
+        if (CuentaConSeleccion is { } anterior && anterior != cuenta) anterior.LimpiarSeleccion();
+        CuentaConSeleccion = cuenta.Seleccionados.Count > 0 ? cuenta : null;
+    }
+
+    private void QuitarSeleccion()
+    {
+        CuentaConSeleccion?.LimpiarSeleccion();
+        CuentaConSeleccion = null;
+    }
+
+    private IEnumerable<CuentaViewModel> Destinos(CuentaViewModel origen)
+        => Cuentas.Where(c => c.Cuenta.EstaAbierta && c.Id != origen.Id);
+
+    private void AbrirMover()
+    {
+        if (Ocupado || PanelOcupado || MesaSeleccionada is not { } mesa || CuentaConSeleccion is not { } origen) return;
+
+        Mensaje = "";
+        MoverActual = new MoverConsumosViewModel(mesa.Id, mesa.Nombre, origen, Destinos(origen), _datoConsumo,
+            avisar: MostrarMensaje,
+            alTerminar: (mensaje, esError) => { MoverActual = null; return RecargarTrasPanelAsync(mensaje, esError); },
+            alSalir: () => { MoverActual = null; Mensaje = ""; });
+    }
+
+    /// <summary>Mensajes de los paneles en la misma franja. Texto vacío = limpiar la franja.</summary>
     private void MostrarMensaje(string texto, bool esError)
     {
         if (texto.Length == 0) Mensaje = "";
@@ -365,6 +452,7 @@ public sealed class MesasViewModel : BaseViewModel
             {
                 // Por si la selección ya era null y el setter no hizo nada: descartar cargas pendientes
                 _versionCuentas++;
+                CuentaConSeleccion = null;
                 Cuentas.Clear();
                 NombreCuentaAgregar = "";
             }
@@ -378,6 +466,7 @@ public sealed class MesasViewModel : BaseViewModel
     private async Task CargarCuentasAsync(MesaTarjetaViewModel? mesa)
     {
         var version = ++_versionCuentas;
+        CuentaConSeleccion = null;
         Cuentas.Clear();
         if (mesa is null) return;
 
@@ -388,7 +477,7 @@ public sealed class MesasViewModel : BaseViewModel
             if (version != _versionCuentas) return;   // ya se eligió otra mesa
 
             var porCuenta = consumos.ToLookup(c => c.CuentaId);
-            foreach (var c in cuentas) Cuentas.Add(new CuentaViewModel(c, porCuenta[c.Id], AbrirCaptura, AbrirCobro));
+            foreach (var c in cuentas) Cuentas.Add(new CuentaViewModel(c, porCuenta[c.Id], AbrirCaptura, AbrirCobro, AlCambiarSeleccion));
         }
         catch (Exception ex)
         {
@@ -456,5 +545,6 @@ public sealed class MesasViewModel : BaseViewModel
         AbrirMesaCommand.Notificar();
         AgregarCuentaCommand.Notificar();
         CerrarMesaCommand.Notificar();
+        MoverConsumosCommand.Notificar();
     }
 }

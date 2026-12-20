@@ -1,4 +1,4 @@
-﻿using lacasadepapa.Modelos;
+using lacasadepapa.Modelos;
 
 namespace lacasadepapa.ViewModels;
 
@@ -6,10 +6,12 @@ namespace lacasadepapa.ViewModels;
 public sealed class CuentaViewModel : BaseViewModel
 {
     public CuentaViewModel(Cuenta cuenta, IEnumerable<Consumo> consumos,
-        Action<CuentaViewModel> capturar, Action<CuentaViewModel> cobrar)
+        Action<CuentaViewModel> capturar, Action<CuentaViewModel> cobrar,
+        Action<CuentaViewModel>? alCambiarSeleccion = null)
     {
         Cuenta = cuenta;
-        Consumos = consumos.Select(c => new ConsumoViewModel(c)).ToList();
+        Consumos = consumos.Select(c => new ConsumoViewModel(c,
+            cuenta.EstaAbierta && alCambiarSeleccion is not null ? () => alCambiarSeleccion(this) : null)).ToList();
         CapturarCommand = new ComandoRelay(() => capturar(this), () => PuedeCapturar);
         CobrarCommand = new ComandoRelay(() => cobrar(this), () => PuedeCobrar);
     }
@@ -33,13 +35,55 @@ public sealed class CuentaViewModel : BaseViewModel
 
     public bool SinConsumos => Consumos.Count == 0;
 
+    /// <summary>Consumos marcados para mover o cancelar.</summary>
+    public IReadOnlyList<ConsumoViewModel> Seleccionados => Consumos.Where(c => c.EsSeleccionado).ToList();
+
+    public string SeleccionTexto
+    {
+        get
+        {
+            var marcados = Seleccionados;
+            return $"«{Nombre}»: {Formato.Piezas(marcados.Sum(c => c.Consumo.Cantidad))} · " +
+                   Formato.Dinero(marcados.Sum(c => c.Consumo.Subtotal));
+        }
+    }
+
+    public void LimpiarSeleccion()
+    {
+        foreach (var c in Consumos) c.EsSeleccionado = false;
+    }
+
     public ComandoRelay CapturarCommand { get; }
     public ComandoRelay CobrarCommand { get; }
 }
 
 /// <summary>Consumo ya confirmado, en el detalle de la mesa ("2× Cerveza ... $60.00").</summary>
-public sealed class ConsumoViewModel(Consumo consumo)
+public sealed class ConsumoViewModel : BaseViewModel
 {
-    public string Descripcion { get; } = $"{consumo.Cantidad}× {consumo.ProductoNombre}";
-    public string SubtotalTexto { get; } = Formato.Dinero(consumo.Subtotal);
+    private bool _esSeleccionado;
+
+    /// <param name="alCambiar">Se llama al marcarlo o desmarcarlo. Null = no se puede marcar (cuenta pagada o cobro).</param>
+    public ConsumoViewModel(Consumo consumo, Action? alCambiar = null)
+    {
+        Consumo = consumo;
+        Seleccionable = alCambiar is not null;
+        AlternarCommand = new ComandoRelay(() =>
+        {
+            EsSeleccionado = !EsSeleccionado;
+            alCambiar?.Invoke();
+        }, () => Seleccionable);
+    }
+
+    public Consumo Consumo { get; }
+    public string Descripcion => $"{Consumo.Cantidad}× {Consumo.ProductoNombre}";
+    public string SubtotalTexto => Formato.Dinero(Consumo.Subtotal);
+
+    public bool Seleccionable { get; }
+    public ComandoRelay AlternarCommand { get; }
+
+    public bool EsSeleccionado
+    {
+        get => _esSeleccionado;
+        set => SetProperty(ref _esSeleccionado, value);
+    }
 }

@@ -23,3 +23,8 @@ public sealed record RenglonComanda(int ProductoId, int Cantidad, decimal Precio
 
 /// <summary>Lo guardado al confirmar una comanda: total de piezas y monto.</summary>
 public sealed record ResultadoComanda(int Piezas, decimal Total);
+
+/// <summary>Piezas de un consumo ya confirmado que se mueven o se cancelan.</summary>
+/// <param name="CantidadEsperada">Cantidad que tenía el renglón en pantalla; si en la BD ya es otra, no se guarda.</param>
+/// <param name="Cantidad">Cuántas mover o cancelar (1 a CantidadEsperada). Si son menos, se divide el renglón.</param>
+public sealed record RenglonConsumo(int ConsumoId, int CantidadEsperada, int Cantidad);

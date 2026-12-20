@@ -354,6 +354,31 @@
         </Style.Triggers>
     </Style>
 
+    <!-- Renglón de consumo en el detalle de la mesa: un clic lo marca para mover o cancelar. -->
+    <Style x:Key="RenglonConsumo" TargetType="Button">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Focusable" Value="False"/>
+        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border Background="{TemplateBinding Background}" CornerRadius="6" Padding="6,4">
+                        <ContentPresenter HorizontalAlignment="Stretch"/>
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+        <Style.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="Background" Value="{StaticResource BrushFilaHover}"/>
+            </Trigger>
+            <DataTrigger Binding="{Binding EsSeleccionado}" Value="True">
+                <Setter Property="Background" Value="{StaticResource BrushDecision}"/>
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+
     <!-- Etiqueta "Pagada" de las cuentas cerradas -->
     <Style x:Key="EtiquetaPagada" TargetType="Border">
         <Setter Property="Background" Value="{StaticResource BrushExito}"/>

@@ -18,7 +18,7 @@
             </Button>
         </DataTemplate>
 
-        <!-- Consumo ya confirmado: en el detalle de la mesa y en el cobro -->
+        <!-- Consumo ya confirmado (cobro) -->
         <DataTemplate x:Key="PlantillaConsumo">
             <Grid Margin="0,2">
                 <Grid.ColumnDefinitions>
@@ -30,6 +30,59 @@
                 <TextBlock Grid.Column="1" Text="{Binding SubtotalTexto}" FontSize="17" Margin="12,0,0,0"
                            Foreground="{StaticResource BrushTextoSuave}"/>
             </Grid>
+        </DataTemplate>
+
+        <!-- Consumo en el detalle de la mesa: en las cuentas abiertas, un clic lo marca -->
+        <DataTemplate x:Key="PlantillaConsumoDetalle">
+            <Button Style="{StaticResource RenglonConsumo}" Command="{Binding AlternarCommand}">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <Border Width="20" Height="20" CornerRadius="4" BorderThickness="2" Margin="0,0,10,0" VerticalAlignment="Center"
+                            BorderBrush="{StaticResource BrushAccion}" Background="{StaticResource BrushCampo}"
+                            Visibility="{Binding Seleccionable, Converter={StaticResource BoolAVisible}}">
+                        <Border Background="{StaticResource BrushAccion}" CornerRadius="2" Margin="2"
+                                Visibility="{Binding EsSeleccionado, Converter={StaticResource BoolAVisible}}"/>
+                    </Border>
+                    <TextBlock Grid.Column="1" Text="{Binding Descripcion}" FontSize="17" VerticalAlignment="Center"
+                               Foreground="{StaticResource BrushTexto}" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock Grid.Column="2" Text="{Binding SubtotalTexto}" FontSize="17" Margin="12,0,0,0"
+                               VerticalAlignment="Center" Foreground="{StaticResource BrushTexto}"/>
+                </Grid>
+            </Button>
+        </DataTemplate>
+
+        <!-- Consumo con − y + para elegir cuántas piezas mover o cancelar -->
+        <DataTemplate x:Key="PlantillaLineaCantidad">
+            <Grid Margin="0,0,0,10" MinHeight="44">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="110"/>
+                </Grid.ColumnDefinitions>
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="{Binding Nombre}" FontSize="18" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                               Foreground="{StaticResource BrushTexto}"/>
+                    <TextBlock Text="{Binding DetalleTexto}" FontSize="15" Foreground="{StaticResource BrushTextoSuave}"/>
+                </StackPanel>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="12,0,0,0" VerticalAlignment="Center"
+                            Visibility="{Binding EsDivisible, Converter={StaticResource BoolAVisible}}">
+                    <Button Content="−" Style="{StaticResource BotonCantidad}" Command="{Binding MenosCommand}" ToolTip="Una menos"/>
+                    <TextBlock Text="{Binding Cantidad}" Width="44" FontSize="20" FontWeight="Bold" TextAlignment="Center"
+                               VerticalAlignment="Center" Foreground="{StaticResource BrushTexto}"/>
+                    <Button Content="+" Style="{StaticResource BotonCantidad}" Command="{Binding MasCommand}" ToolTip="Una más"/>
+                </StackPanel>
+                <TextBlock Grid.Column="2" Text="{Binding SubtotalTexto}" FontSize="18" FontWeight="SemiBold" TextAlignment="Right"
+                           VerticalAlignment="Center" Foreground="{StaticResource BrushTexto}"/>
+            </Grid>
+        </DataTemplate>
+
+        <!-- Botón de una lista donde se elige uno (cuenta destino, motivo, dueño) -->
+        <DataTemplate x:Key="PlantillaOpcion">
+            <Button Style="{StaticResource PestanaCategoria}" Content="{Binding Nombre}" Command="{Binding SeleccionarCommand}"/>
         </DataTemplate>
 
         <ItemsPanelTemplate x:Key="PanelEnFila">
@@ -191,8 +244,19 @@
                         </TextBlock>
                     </StackPanel>
 
-                    <!-- Acciones de la mesa -->
-                    <StackPanel DockPanel.Dock="Bottom" Margin="0,16,0,0">
+                    <!-- Abajo: acciones de la mesa o, con consumos marcados, qué hacer con ellos.
+                         Las acciones quedan Hidden (no Collapsed): al marcar no se mueven los renglones. -->
+                    <Grid DockPanel.Dock="Bottom" Margin="0,16,0,0">
+                    <StackPanel>
+                        <StackPanel.Style>
+                            <Style TargetType="StackPanel">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding HayConsumosMarcados}" Value="True">
+                                        <Setter Property="Visibility" Value="Hidden"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </StackPanel.Style>
                         <TextBlock Text="Nueva cuenta en esta mesa" Style="{StaticResource TextoEtiqueta}" Margin="0,0,0,6"/>
                         <Grid>
                             <Grid.ColumnDefinitions>
@@ -212,6 +276,26 @@
                         <Button Content="Cerrar mesa" Style="{StaticResource BotonPeligroGrande}" Margin="0,16,0,0"
                                 Command="{Binding CerrarMesaCommand}"/>
                     </StackPanel>
+
+                    <DockPanel Visibility="{Binding HayConsumosMarcados, Converter={StaticResource BoolAVisible}}">
+                        <Grid DockPanel.Dock="Bottom">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="12"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Button Content="Mover a…" Style="{StaticResource BotonGrande}" Command="{Binding MoverConsumosCommand}"/>
+                        </Grid>
+                        <Button DockPanel.Dock="Right" Content="Quitar selección" Style="{StaticResource BotonSecundario}"
+                                Width="190" VerticalAlignment="Top" Margin="16,0,0,0" Command="{Binding QuitarSeleccionCommand}"/>
+                        <StackPanel>
+                            <TextBlock Text="{Binding TextoSeleccion}" FontSize="20" FontWeight="SemiBold"
+                                       TextTrimming="CharacterEllipsis" Foreground="{StaticResource BrushTexto}"/>
+                            <TextBlock Text="{Binding AyudaSeleccion}" FontSize="15" TextWrapping="Wrap"
+                                       Foreground="{StaticResource BrushTextoSuave}"/>
+                        </StackPanel>
+                    </DockPanel>
+                    </Grid>
 
                     <!-- Cuentas: abiertas primero, las pagadas atenuadas -->
                     <ScrollViewer VerticalScrollBarVisibility="Auto">
@@ -260,7 +344,7 @@
                                             </Grid>
 
                                             <ItemsControl ItemsSource="{Binding Consumos}" Margin="0,8,0,0"
-                                                          ItemTemplate="{StaticResource PlantillaConsumo}"/>
+                                                          ItemTemplate="{StaticResource PlantillaConsumoDetalle}"/>
                                             <TextBlock Text="Sin consumos todavía" FontSize="16" FontStyle="Italic"
                                                        Foreground="{StaticResource BrushTextoSuave}" Margin="0,4,0,0"
                                                        Visibility="{Binding SinConsumos, Converter={StaticResource BoolAVisible}}"/>
@@ -615,6 +699,48 @@
                                 </DockPanel>
                             </Border>
                         </Grid>
+                    </DockPanel>
+                </Grid>
+
+                <!-- MOVER CONSUMOS a otra cuenta de la misma mesa -->
+                <Grid Visibility="{Binding EnMover, Converter={StaticResource BoolAVisible}}">
+                    <DockPanel DataContext="{Binding MoverActual}">
+                        <Grid DockPanel.Dock="Top" Margin="0,0,0,12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Text="Moviendo consumos de" FontSize="16" FontWeight="SemiBold"
+                                           Foreground="{StaticResource BrushTextoSuave}"/>
+                                <TextBlock Style="{StaticResource TituloSeccion}" TextTrimming="CharacterEllipsis">
+                                    <Run Text="{Binding MesaNombre, Mode=OneWay}"/>
+                                    <Run Text=" · " Foreground="{StaticResource BrushTextoSuave}"/>
+                                    <Run Text="{Binding CuentaNombre, Mode=OneWay}" Foreground="{StaticResource BrushTexto}"/>
+                                </TextBlock>
+                            </StackPanel>
+                            <Button Grid.Column="1" Content="Volver" Style="{StaticResource BotonSecundarioGrande}"
+                                    Width="120" VerticalAlignment="Center" Margin="16,0,0,0" Command="{Binding VolverCommand}"/>
+                        </Grid>
+
+                        <StackPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
+                            <TextBlock Text="¿A qué cuenta?" Style="{StaticResource TextoEtiqueta}" Margin="0,0,0,8"/>
+                            <ScrollViewer MaxHeight="150" VerticalScrollBarVisibility="Auto" Focusable="False"
+                                          IsEnabled="{Binding Editable}">
+                                <ItemsControl ItemsSource="{Binding Destinos}" ItemsPanel="{StaticResource PanelEnFila}"
+                                              ItemTemplate="{StaticResource PlantillaOpcion}" Focusable="False"/>
+                            </ScrollViewer>
+                            <TextBlock Text="{Binding ResumenTexto}" FontSize="22" FontWeight="Bold" Margin="0,8,0,10"
+                                       Foreground="{StaticResource BrushTexto}"/>
+                            <Button Content="{Binding BotonTexto}" Style="{StaticResource BotonGrande}" Command="{Binding MoverCommand}"/>
+                        </StackPanel>
+
+                        <Border Style="{StaticResource TarjetaCuenta}" Margin="0" VerticalAlignment="Top">
+                            <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False" IsEnabled="{Binding Editable}">
+                                <ItemsControl ItemsSource="{Binding Lineas}" Focusable="False"
+                                              ItemTemplate="{StaticResource PlantillaLineaCantidad}"/>
+                            </ScrollViewer>
+                        </Border>
                     </DockPanel>
                 </Grid>
             </Grid>
