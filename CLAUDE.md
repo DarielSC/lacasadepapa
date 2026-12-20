@@ -28,16 +28,17 @@ Desarrollador: Dariel. Idioma de trabajo: **español** (código de dominio, mens
 Modelos/       clases de datos (Usuario, Producto, ...)
 Datos/         clases Dato* (DatoUsuario, DatoProducto...), DatabaseHelper, ContenedorDatos
 Logica/        reglas de negocio
-Vistas/        Windows y UserControls (LoginWindow, VistaUsuarios, VistaProductos...)
+Vistas/        Windows y UserControls (LoginWindow, VistaUsuarios, VistaProductos, VistaResumen...)
 ViewModels/    solo para pantallas complejas
 Utilidades/    HashPin, SesionUsuario, ReglaNegocioException, Registro
 Recursos/      Colores.xaml, Estilos.xaml, logo.png, logo.ico
-Sql/           01_esquema_lacasadepapa.sql, 02_datos_ejemplo_lacasadepapa.sql, 03_menu_real.sql, 04_metodo_transferencia.sql, pruebas_mesas.sql
+Sql/           01_esquema_lacasadepapa.sql, 02_datos_ejemplo_lacasadepapa.sql, 03_menu_real.sql, 04_metodo_transferencia.sql, pruebas_mesas.sql, pruebas_resumen.sql
 ```
 - Piezas compartidas que ya existen (reutilizarlas, no duplicarlas):
   - `ViewModels/BaseViewModel` (INotifyPropertyChanged), `ComandoRelay`, `ComandoAsync`.
   - `ViewModels/IDialogos` + `Vistas/DialogosWpf`: el ViewModel pide confirmaciones sin depender de WPF.
-  - `Datos/ApoyoDatos`: `LimpiarNombre` (trim + máx. 60), `ExigirUsuarioActivoAsync`, `RegistrarBitacoraAsync` (corta el detalle a 500).
+  - `Datos/ApoyoDatos`: `LimpiarNombre` (trim + máx. 60), `ExigirUsuarioActivoAsync`, `ExigirDuenoAsync` (con el mensaje de cada pantalla; `DatoUsuario` y `DatoProducto` aún tienen su copia privada), `RegistrarBitacoraAsync` (corta el detalle a 500).
+  - `Utilidades/DiaOperacion`: a qué día de operación pertenece un momento y su rango, según la hora de corte.
   - `Utilidades/TextoBusqueda.Normalizar`: buscadores sin acentos ni mayúsculas ("Café" = "cafe").
   - `Vistas/VistaPendiente`: marcador para pestañas aún no construidas.
   - `Vistas/IConfirmaSalida`: una pantalla con trabajo sin guardar; `MainWindow` le pregunta antes de cambiar de pestaña, cerrar sesión o salir.
@@ -45,6 +46,7 @@ Sql/           01_esquema_lacasadepapa.sql, 02_datos_ejemplo_lacasadepapa.sql, 0
   - `ViewModels/Formato`: `Dinero` (es-MX) y `Piezas` ("1 producto" / "3 productos").
 - `appsettings.ejemplo.json` sí va en git: plantilla para crear `appsettings.json` (`ConnectionStrings:Default` y, opcional, `Escaner:UmbralMs`).
 - `Registro.Aviso` escribe notas que no son errores en `Logs/avisos_AAAA-MM-DD.log` (hoy, las pausas medidas del escáner).
+- `Sql/pruebas_resumen.sql` es **solo para pruebas, nunca en producción**: crea cobros y cancelaciones del 21 al 23 nov 2026 alrededor de las 23:00, con productos inactivos `[PRUEBA RESUMEN]`, y trae en comentarios lo que debe mostrar el resumen. No se puede quitar desde la app: usarlo en una copia de la base.
 - `Sql/pruebas_mesas.sql` es **solo para pruebas en desarrollo, nunca en producción**: crea la mesa "Prueba SQL" y prueba a mano consumo activo, cancelación con motivo y cuenta cerrada con pago (todo marcado `[PRUEBA SQL]`).
 - **Una sola `MainWindow`** con un `ContentControl` que cambia UserControls (no Pages). Barra superior con pestañas (RadioButtons): Mesas, Productos, Resumen del día, Usuarios. Según el rol se ocultan pestañas.
 - El login es una `Window` que se muestra con `ShowDialog`. "Cerrar sesión" vuelve al login (ciclo en `App.xaml.cs`).
@@ -73,7 +75,7 @@ Esquema en `Sql/01_esquema_lacasadepapa.sql` (leerlo antes de tocar datos). Tabl
   - consumos: `capturar_consumos` (entidad `cuentas`; detalle con mesa, cuenta, "2× Cerveza, 1× Tacos" y total)
   - cobro: `cobrar_cuenta` (entidad `cuentas`; detalle con mesa, cuenta, total, cada pago y propina con su método)
   - corregir consumos: `mover_consumos` (entidad `cuentas`, la de origen; detalle con mesa, origen, destino, productos y total; si no cabe en 500 caracteres se reparte en varios registros), `cancelar_consumo` (entidad `consumos`; el usuario es quien lo pidió; detalle con quién autorizó, cantidad, monto y motivo)
-- **Día de operación:** el corte es a las 23:00. Solo define cuándo corta el día, **no** la hora de cierre del negocio.
+- **Día de operación:** el corte es a las 23:00 (`hora_corte_dia`). Solo define cuándo corta el día, **no** la hora de cierre del negocio. El día D va de D−1 23:00 a D 22:59:59 (`DiaOperacion`). Con un corte antes del mediodía, iría de D a D+1.
 - **Transacciones:** toda operación que toque varias tablas va en una transacción (Dapper en las clases `Dato*`; a futuro se pueden pasar a procedimientos almacenados).
 - **Errores:** nunca tragarse excepciones. Reglas de negocio → `ReglaNegocioException` (su mensaje se muestra al usuario). Cualquier otra excepción → mensaje genérico en UI y detalle con `Registro.Error(contexto, ex)` (archivo diario en `Logs/` junto al ejecutable; no depende de MySQL). Nunca mostrar `ex.Message` salvo de `ReglaNegocioException`.
 - Validar reglas **antes** de pedir confirmaciones al usuario (ej.: "No puedes desactivarte a ti mismo" debe salir antes del diálogo "¿Desactivar a X?").
@@ -130,6 +132,16 @@ Esquema en `Sql/01_esquema_lacasadepapa.sql` (leerlo antes de tocar datos). Tabl
 - Los cancelados se ven al final de su cuenta, tachados y con su motivo; no suman ni salen en el cobro. `ListarActivosPorMesaAsync` y `ListarCanceladosPorMesaAsync` van separados a propósito.
 - `DatoConsumo.MoverAsync`/`CancelarAsync` bloquean mesa → cuentas (por id) → consumos. Si algo cambió desde que se mostró (pagada, movido, cancelado, otra cantidad) lanzan `ConsumosCambiadosException`: no se guarda nada, se cierra el panel y se recarga.
 
+## Resumen del día
+- Pantalla simple (`VistaResumen`, code-behind), solo lectura y solo dueño: pestaña oculta y `ExigirDuenoAsync` en `DatoResumen`. Consultarla no se registra en la bitácora.
+- Abre en el día actual según la hora de **MySQL** (`NOW()`). Tiene ←, →, selector de fecha y "Hoy"; no deja ir a días futuros, y si se escribe una fecha futura, avisa y regresa. Arriba muestra el rango exacto.
+- Todas las consultas van en una transacción de solo lectura, así que todo sale de la misma foto de la base.
+- **Lo vendido cuenta por la hora del cobro**, no la de captura. Una cuenta va completa al día de su **primer** `pagado_en`, para que un cobro guardado a las 22:59:59 y 23:00:00 no quede partido.
+- Vendido = pagos sin propina. Por método, separados efectivo, Clip y transferencia. Propinas sumadas por `metodo_propina`. Efectivo en caja = efectivo cobrado + propinas en efectivo (informativo; el conteo de caja es Fase 2).
+- Productos: consumos activos de las cuentas cobradas en el día, ordenados por monto, con precio y costo copiados al capturar. Ganancia = venta − costo. Si alguno tiene costo 0, aviso en terracota con la lista (N = productos distintos). Si la venta por productos no coincide con lo cobrado, también avisa.
+- Cancelaciones por `cancelado_en`. Quién lo pidió sale de la bitácora `cancelar_consumo`; quién autorizó, de `cancelado_por`.
+- "Pendiente ahora" (mesas abiertas y cuentas sin cobrar) solo aparece en el día actual.
+
 ## Roles (Fase 1)
 - **Cajero:** abre mesas y cuentas, captura comandas, mueve consumos, cobra. Solo ve la pestaña Mesas.
 - **Dueño:** todo lo anterior + cancelar (siempre con el PIN del dueño, aunque lo pida el cajero) + productos y precios + usuarios + reportes/resumen + revisar respaldos.
@@ -168,8 +180,9 @@ Los colores viven en `Recursos/Colores.xaml` y los estilos (BotonNavegacion, Bot
 - **Menú real cargado** en la base de Dariel con `Sql/03_menu_real.sql`. Los 27 productos nuevos tienen **costo $0**: falta que el dueño los capture.
 - **Logo integrado** en login, marca de agua e ícono.
 - **Hecho y probado a mano:** cobro por cuenta (efectivo con cambio, Clip, transferencia, mixto y propina). Requiere la base en versión 2 (`Sql/04_metodo_transferencia.sql`).
-- **Hecho, falta probar a mano:** mover y cancelar consumos (rama `fase1-mover-cancelar`). No requiere script.
-- **Siguiente:** probar mover y cancelar → resumen del día (transferencias **separadas** de efectivo y Clip; propina por `metodo_propina`) → respaldo a USB con verificación.
+- **Mover y cancelar consumos** ya están en master.
+- **Hecho, falta probar a mano:** resumen del día (rama `fase1-resumen`).
+- **Siguiente:** probar el resumen → respaldo a USB con verificación.
 - **Cosmético pendiente:** estilizar el ComboBox del login, agrandar el texto de introducción, el panel derecho de Usuarios requiere scroll. En el cobro: confirmación más grande y con los colores del sistema (hoy es un `MessageBox`), y quitar el "Recibir en efectivo" repetido (sale bajo el renglón Efectivo y bajo "Pagó con").
 - Por verificar: que el cajero solo vea Mesas, que la bitácora registre, y el prefijo `pbkdf2$` de los PIN.
 
