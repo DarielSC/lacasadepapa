@@ -72,7 +72,7 @@ Esquema en `Sql/01_esquema_lacasadepapa.sql` (leerlo antes de tocar datos). Tabl
   - mesas: `abrir_mesa`, `agregar_cuenta`, `cerrar_cuenta_vacia`, `cerrar_mesa`
   - consumos: `capturar_consumos` (entidad `cuentas`; detalle con mesa, cuenta, "2× Cerveza, 1× Tacos" y total)
   - cobro: `cobrar_cuenta` (entidad `cuentas`; detalle con mesa, cuenta, total, cada pago y propina con su método)
-  - Propuesto en `pruebas_mesas.sql`, aún sin código: `cancelar_consumo` (usar este al programarlo o cambiar también el script).
+  - corregir consumos: `mover_consumos` (entidad `cuentas`, la de origen; detalle con mesa, origen, destino, productos y total; si no cabe en 500 caracteres se reparte en varios registros), `cancelar_consumo` (entidad `consumos`; el usuario es quien lo pidió; detalle con quién autorizó, cantidad, monto y motivo)
 - **Día de operación:** el corte es a las 23:00. Solo define cuándo corta el día, **no** la hora de cierre del negocio.
 - **Transacciones:** toda operación que toque varias tablas va en una transacción (Dapper en las clases `Dato*`; a futuro se pueden pasar a procedimientos almacenados).
 - **Errores:** nunca tragarse excepciones. Reglas de negocio → `ReglaNegocioException` (su mensaje se muestra al usuario). Cualquier otra excepción → mensaje genérico en UI y detalle con `Registro.Error(contexto, ex)` (archivo diario en `Logs/` junto al ejecutable; no depende de MySQL). Nunca mostrar `ex.Message` salvo de `ReglaNegocioException`.
@@ -98,7 +98,7 @@ Esquema en `Sql/01_esquema_lacasadepapa.sql` (leerlo antes de tocar datos). Tabl
 - **Un renglón por producto por comanda confirmada.** Si después se confirma otra comanda con el mismo producto, va en otro renglón (conserva hora y usuario de cada captura).
 - Si un producto se desactivó antes de confirmar: no se guarda nada y se avisa. Si **cambió el precio** antes de confirmar: no se guarda nada, se avisa y la comanda se actualiza al precio nuevo para revisar el total y volver a confirmar.
 - Confirmar y Descartar se deshabilitan con la comanda vacía; Confirmar se bloquea mientras guarda (doble clic no guarda dos veces). Al guardar: mensaje verde "Comanda guardada: 3 productos, $180.00." y regresa al detalle con el total actualizado.
-- Ya confirmado, un consumo **no se modifica** en la captura: corregirlo es "cancelar consumo" (motivo + PIN del dueño), aún sin programar.
+- Ya confirmado, un consumo **no se modifica** en la captura: corregirlo es mover o cancelar (ver "Mover y cancelar consumos").
 - Salir con comanda sin confirmar (Listo, otra mesa, abrir mesa, otra pestaña, cerrar sesión, cerrar la ventana) pregunta si se descarta.
 - Sin notas por consumo: la cocina usa la comanda en papel.
 
@@ -119,6 +119,16 @@ Esquema en `Sql/01_esquema_lacasadepapa.sql` (leerlo antes de tocar datos). Tabl
 - **Un cobro no se puede deshacer:** antes de guardar se confirma el desglose.
 - `DatoPago.CobrarAsync` guarda en una transacción: bloquea mesa y cuenta, recalcula el total y, si cambió mientras se cobraba, no guarda nada y actualiza la pantalla.
 - Salir con montos escritos pregunta si se descartan. Un escaneo durante el cobro se ignora.
+
+## Mover y cancelar consumos
+- En el detalle de la mesa, un clic marca un consumo de una cuenta **abierta**; solo se marca en una cuenta a la vez. Con algo marcado, la barra con "Mover a…" y "Cancelar consumo" ocupa el lugar de "Nueva cuenta" y "Cerrar mesa" (`MesasViewModel.CuentaConSeleccion`). Esas acciones quedan `Hidden`, no `Collapsed`, para que los renglones no se muevan bajo el cursor.
+- Cada acción abre su panel (`MoverConsumosViewModel`, `CancelarConsumoViewModel`) en lugar del detalle, como la captura y el cobro. Salir de estos dos **no pregunta**: solo se pierde la selección.
+- **Dividir:** si se eligen menos piezas de las que tiene el renglón, el original se queda con el resto y se crea uno nuevo con lo movido o cancelado, que copia precio, costo, hora, quién capturó, folio y nota. No se juntan renglones iguales en el destino.
+- **Mover** (cajero y dueño): uno o varios consumos, solo entre cuentas abiertas de la **misma mesa**. Entre mesas distintas no está permitido.
+- **Cancelar:** un consumo a la vez, con motivo (tres rápidos u "Otro" con texto) y **siempre** el PIN de un dueño activo, aunque el dueño esté en sesión. El PIN es la confirmación. No se puede deshacer ni hacer en una cuenta pagada.
+- `DatoUsuario.ValidarPinDuenoAsync` valida el PIN con los mismos intentos y bloqueo que el login (bloquearse aquí también bloquea el login). Va **antes** y aparte de la transacción de cancelar, para que el intento fallido siempre se cuente.
+- Los cancelados se ven al final de su cuenta, tachados y con su motivo; no suman ni salen en el cobro. `ListarActivosPorMesaAsync` y `ListarCanceladosPorMesaAsync` van separados a propósito.
+- `DatoConsumo.MoverAsync`/`CancelarAsync` bloquean mesa → cuentas (por id) → consumos. Si algo cambió desde que se mostró (pagada, movido, cancelado, otra cantidad) lanzan `ConsumosCambiadosException`: no se guarda nada, se cierra el panel y se recarga.
 
 ## Roles (Fase 1)
 - **Cajero:** abre mesas y cuentas, captura comandas, mueve consumos, cobra. Solo ve la pestaña Mesas.
@@ -158,7 +168,8 @@ Los colores viven en `Recursos/Colores.xaml` y los estilos (BotonNavegacion, Bot
 - **Menú real cargado** en la base de Dariel con `Sql/03_menu_real.sql`. Los 27 productos nuevos tienen **costo $0**: falta que el dueño los capture.
 - **Logo integrado** en login, marca de agua e ícono.
 - **Hecho y probado a mano:** cobro por cuenta (efectivo con cambio, Clip, transferencia, mixto y propina). Requiere la base en versión 2 (`Sql/04_metodo_transferencia.sql`).
-- **Siguiente:** mover y cancelar consumos (en la pantalla de Mesas) → resumen del día (transferencias **separadas** de efectivo y Clip; propina por `metodo_propina`) → respaldo a USB con verificación.
+- **Hecho, falta probar a mano:** mover y cancelar consumos (rama `fase1-mover-cancelar`). No requiere script.
+- **Siguiente:** probar mover y cancelar → resumen del día (transferencias **separadas** de efectivo y Clip; propina por `metodo_propina`) → respaldo a USB con verificación.
 - **Cosmético pendiente:** estilizar el ComboBox del login, agrandar el texto de introducción, el panel derecho de Usuarios requiere scroll. En el cobro: confirmación más grande y con los colores del sistema (hoy es un `MessageBox`), y quitar el "Recibir en efectivo" repetido (sale bajo el renglón Efectivo y bajo "Pagó con").
 - Por verificar: que el cajero solo vea Mesas, que la bitácora registre, y el prefijo `pbkdf2$` de los PIN.
 
