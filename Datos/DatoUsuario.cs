@@ -111,6 +111,21 @@ public class DatoUsuario
         return ResultadoLogin.Fallo($"PIN incorrecto. Intentos restantes: {maxIntentos - intentos}.");
     }
 
+    /// <summary>Dueños que pueden autorizar una cancelación.</summary>
+    public async Task<List<Usuario>> ListarDuenosActivosAsync()
+        => (await ListarActivosAsync()).Where(u => u.EsDueno).ToList();
+
+    /// <summary>
+    /// Valida el PIN de un dueño activo para autorizar una operación. Cuenta intentos y bloquea igual que el login.
+    /// Un usuario que no es dueño se rechaza sin revisar el PIN ni contar el intento.
+    /// </summary>
+    public async Task<ResultadoLogin> ValidarPinDuenoAsync(int usuarioId, string pin)
+    {
+        if ((await ListarDuenosActivosAsync()).All(d => d.Id != usuarioId))
+            return ResultadoLogin.Fallo("Solo un dueño activo puede autorizar la cancelación.");
+        return await ValidarPinAsync(usuarioId, pin);
+    }
+
     /// <summary>Crea al dueño. Solo funciona mientras no exista ningún usuario.</summary>
     public async Task CrearDuenoAsync(string nombre, string pin)
     {

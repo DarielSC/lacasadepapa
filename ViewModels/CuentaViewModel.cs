@@ -2,16 +2,17 @@ using lacasadepapa.Modelos;
 
 namespace lacasadepapa.ViewModels;
 
-/// <summary>Cuenta de la mesa seleccionada en el panel derecho, con sus consumos activos.</summary>
+/// <summary>Cuenta de la mesa seleccionada en el panel derecho, con sus consumos activos y los cancelados (solo para verlos).</summary>
 public sealed class CuentaViewModel : BaseViewModel
 {
     public CuentaViewModel(Cuenta cuenta, IEnumerable<Consumo> consumos,
         Action<CuentaViewModel> capturar, Action<CuentaViewModel> cobrar,
-        Action<CuentaViewModel>? alCambiarSeleccion = null)
+        Action<CuentaViewModel>? alCambiarSeleccion = null, IEnumerable<Consumo>? cancelados = null)
     {
         Cuenta = cuenta;
         Consumos = consumos.Select(c => new ConsumoViewModel(c,
             cuenta.EstaAbierta && alCambiarSeleccion is not null ? () => alCambiarSeleccion(this) : null)).ToList();
+        Cancelados = (cancelados ?? []).Select(c => new ConsumoViewModel(c)).ToList();
         CapturarCommand = new ComandoRelay(() => capturar(this), () => PuedeCapturar);
         CobrarCommand = new ComandoRelay(() => cobrar(this), () => PuedeCobrar);
     }
@@ -33,7 +34,11 @@ public sealed class CuentaViewModel : BaseViewModel
     /// <summary>Consumos activos de la cuenta, en orden de captura.</summary>
     public IReadOnlyList<ConsumoViewModel> Consumos { get; }
 
+    /// <summary>Se ven tachados al final de la cuenta. No suman.</summary>
+    public IReadOnlyList<ConsumoViewModel> Cancelados { get; }
+
     public bool SinConsumos => Consumos.Count == 0;
+    public string SinConsumosTexto => Cancelados.Count == 0 ? "Sin consumos todavía" : "Sin consumos activos";
 
     /// <summary>Consumos marcados para mover o cancelar.</summary>
     public IReadOnlyList<ConsumoViewModel> Seleccionados => Consumos.Where(c => c.EsSeleccionado).ToList();
@@ -77,6 +82,8 @@ public sealed class ConsumoViewModel : BaseViewModel
     public Consumo Consumo { get; }
     public string Descripcion => $"{Consumo.Cantidad}× {Consumo.ProductoNombre}";
     public string SubtotalTexto => Formato.Dinero(Consumo.Subtotal);
+
+    public string MotivoTexto => $"Cancelado: {Consumo.MotivoCancelacion}";
 
     public bool Seleccionable { get; }
     public ComandoRelay AlternarCommand { get; }

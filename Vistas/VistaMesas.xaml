@@ -55,6 +55,24 @@
             </Button>
         </DataTemplate>
 
+        <!-- Consumo cancelado: tachado, atenuado y con su motivo -->
+        <DataTemplate x:Key="PlantillaCancelado">
+            <Grid Margin="6,3" Opacity="0.8">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <StackPanel>
+                    <TextBlock Text="{Binding Descripcion}" FontSize="17" TextDecorations="Strikethrough"
+                               Foreground="{StaticResource BrushTextoSuave}" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock Text="{Binding MotivoTexto}" FontSize="14" TextWrapping="Wrap"
+                               Foreground="{StaticResource BrushTextoSuave}"/>
+                </StackPanel>
+                <TextBlock Grid.Column="1" Text="{Binding SubtotalTexto}" FontSize="17" Margin="12,0,0,0"
+                           TextDecorations="Strikethrough" Foreground="{StaticResource BrushTextoSuave}"/>
+            </Grid>
+        </DataTemplate>
+
         <!-- Consumo con − y + para elegir cuántas piezas mover o cancelar -->
         <DataTemplate x:Key="PlantillaLineaCantidad">
             <Grid Margin="0,0,0,10" MinHeight="44">
@@ -285,6 +303,8 @@
                                 <ColumnDefinition Width="*"/>
                             </Grid.ColumnDefinitions>
                             <Button Content="Mover a…" Style="{StaticResource BotonGrande}" Command="{Binding MoverConsumosCommand}"/>
+                            <Button Grid.Column="2" Content="Cancelar consumo" Style="{StaticResource BotonPeligroGrande}"
+                                    Command="{Binding CancelarConsumoCommand}"/>
                         </Grid>
                         <Button DockPanel.Dock="Right" Content="Quitar selección" Style="{StaticResource BotonSecundario}"
                                 Width="190" VerticalAlignment="Top" Margin="16,0,0,0" Command="{Binding QuitarSeleccionCommand}"/>
@@ -345,9 +365,11 @@
 
                                             <ItemsControl ItemsSource="{Binding Consumos}" Margin="0,8,0,0"
                                                           ItemTemplate="{StaticResource PlantillaConsumoDetalle}"/>
-                                            <TextBlock Text="Sin consumos todavía" FontSize="16" FontStyle="Italic"
+                                            <TextBlock Text="{Binding SinConsumosTexto}" FontSize="16" FontStyle="Italic"
                                                        Foreground="{StaticResource BrushTextoSuave}" Margin="0,4,0,0"
                                                        Visibility="{Binding SinConsumos, Converter={StaticResource BoolAVisible}}"/>
+                                            <ItemsControl ItemsSource="{Binding Cancelados}" Focusable="False"
+                                                          ItemTemplate="{StaticResource PlantillaCancelado}"/>
                                         </StackPanel>
                                     </Border>
                                 </DataTemplate>
@@ -741,6 +763,80 @@
                                               ItemTemplate="{StaticResource PlantillaLineaCantidad}"/>
                             </ScrollViewer>
                         </Border>
+                    </DockPanel>
+                </Grid>
+
+                <!-- CANCELAR UN CONSUMO: motivo y PIN del dueño -->
+                <Grid Visibility="{Binding EnCancelar, Converter={StaticResource BoolAVisible}}">
+                    <DockPanel DataContext="{Binding CancelarActual}" DataContextChanged="PanelCancelar_DataContextChanged">
+                        <Grid DockPanel.Dock="Top" Margin="0,0,0,12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Text="Cancelando un consumo de" FontSize="16" FontWeight="SemiBold"
+                                           Foreground="{StaticResource BrushTextoSuave}"/>
+                                <TextBlock Style="{StaticResource TituloSeccion}" TextTrimming="CharacterEllipsis">
+                                    <Run Text="{Binding MesaNombre, Mode=OneWay}"/>
+                                    <Run Text=" · " Foreground="{StaticResource BrushTextoSuave}"/>
+                                    <Run Text="{Binding CuentaNombre, Mode=OneWay}" Foreground="{StaticResource BrushTexto}"/>
+                                </TextBlock>
+                            </StackPanel>
+                            <Button Grid.Column="1" Content="Volver" Style="{StaticResource BotonSecundarioGrande}"
+                                    Width="120" VerticalAlignment="Center" Margin="16,0,0,0" Command="{Binding VolverCommand}"/>
+                        </Grid>
+
+                        <StackPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
+                            <TextBlock Text="{Binding Ayuda}" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,6"
+                                       Foreground="{StaticResource BrushPeligro}"
+                                       Visibility="{Binding HayAyuda, Converter={StaticResource BoolAVisible}}"/>
+                            <!-- El PIN va fuera del desplazamiento: siempre visible, también en pantallas de 768 -->
+                            <TextBlock Text="{Binding PinEtiqueta}" Style="{StaticResource TextoEtiqueta}" Margin="0,0,0,6"
+                                       TextTrimming="CharacterEllipsis"/>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="220"/>
+                                    <ColumnDefinition Width="12"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <PasswordBox x:Name="pwdAutoriza" Style="{StaticResource CampoTexto}" Height="60" MaxLength="6"
+                                             IsEnabled="{Binding Editable}" PreviewTextInput="SoloDigitos"
+                                             PasswordChanged="PwdAutoriza_PasswordChanged">
+                                    <PasswordBox.InputBindings>
+                                        <KeyBinding Key="Enter" Command="{Binding CancelarCommand}"/>
+                                    </PasswordBox.InputBindings>
+                                </PasswordBox>
+                                <Button Grid.Column="2" Content="{Binding BotonTexto}" Style="{StaticResource BotonPeligroGrande}"
+                                        Command="{Binding CancelarCommand}"/>
+                            </Grid>
+                            <TextBlock Text="Una cancelación no se puede deshacer." FontSize="15" Margin="0,6,0,0"
+                                       HorizontalAlignment="Center" Foreground="{StaticResource BrushTextoSuave}"/>
+                        </StackPanel>
+
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False" IsEnabled="{Binding Editable}">
+                            <StackPanel>
+                                <Border Style="{StaticResource TarjetaCuenta}" Padding="16,10,16,0">
+                                    <ContentControl Content="{Binding Linea}" Focusable="False"
+                                                    ContentTemplate="{StaticResource PlantillaLineaCantidad}"/>
+                                </Border>
+
+                                <TextBlock Text="Motivo" Style="{StaticResource TextoEtiqueta}" Margin="0,0,0,6"/>
+                                <ItemsControl ItemsSource="{Binding Motivos}" ItemsPanel="{StaticResource PanelEnFila}"
+                                              ItemTemplate="{StaticResource PlantillaOpcion}" Focusable="False"/>
+                                <TextBox x:Name="txtMotivo" Style="{StaticResource CampoTexto}" MaxLength="200" Margin="0,0,0,8"
+                                         ToolTip="Escribe el motivo" IsVisibleChanged="TxtMotivo_IsVisibleChanged"
+                                         Text="{Binding MotivoTexto, UpdateSourceTrigger=PropertyChanged}"
+                                         Visibility="{Binding EsOtroMotivo, Converter={StaticResource BoolAVisible}}"/>
+
+                                <StackPanel Visibility="{Binding HayVariosDuenos, Converter={StaticResource BoolAVisible}}">
+                                    <TextBlock Text="¿Qué dueño autoriza?" Style="{StaticResource TextoEtiqueta}" Margin="0,4,0,6"/>
+                                    <ItemsControl ItemsSource="{Binding Duenos}" ItemsPanel="{StaticResource PanelEnFila}"
+                                                  ItemTemplate="{StaticResource PlantillaOpcion}" Focusable="False"/>
+                                </StackPanel>
+
+                            </StackPanel>
+                        </ScrollViewer>
                     </DockPanel>
                 </Grid>
             </Grid>

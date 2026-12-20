@@ -1,6 +1,6 @@
 namespace lacasadepapa.Modelos;
 
-/// <summary>Consumo activo de una cuenta, tal como se muestra en el detalle de la mesa.</summary>
+/// <summary>Consumo de una cuenta (activo o cancelado), tal como se muestra en el detalle de la mesa.</summary>
 public class Consumo
 {
     public int Id { get; set; }
@@ -13,6 +13,9 @@ public class Consumo
     public decimal PrecioUnitario { get; set; }
 
     public DateTime CreadoEn { get; set; }
+
+    /// <summary>Solo en los cancelados.</summary>
+    public string? MotivoCancelacion { get; set; }
 
     public decimal Subtotal => Cantidad * PrecioUnitario;
 }

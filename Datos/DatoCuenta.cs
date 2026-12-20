@@ -6,7 +6,7 @@ using MySqlConnector;
 namespace lacasadepapa.Datos;
 
 /// <summary>
-/// Cuentas de una mesa: listar y agregar. (Se cobran en DatoPago; mover consumos llega en un paso siguiente.)
+/// Cuentas de una mesa: listar y agregar. (Se cobran en DatoPago; mover y cancelar consumos está en DatoConsumo.)
 /// Las reglas del negocio lanzan ReglaNegocioException con un mensaje listo para mostrar.
 /// </summary>
 public class DatoCuenta

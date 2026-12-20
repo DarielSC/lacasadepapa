@@ -17,12 +17,14 @@ public sealed class MesasViewModel : BaseViewModel
     private readonly DatoProducto _datoProducto;
     private readonly DatoConsumo _datoConsumo;
     private readonly DatoPago _datoPago;
+    private readonly DatoUsuario _datoUsuario;
     private readonly IDialogos _dialogos;
 
     private MesaTarjetaViewModel? _mesaSeleccionada;
     private CapturaViewModel? _capturaActual;
     private CobroViewModel? _cobroActual;
     private MoverConsumosViewModel? _moverActual;
+    private CancelarConsumoViewModel? _cancelarActual;
     private CuentaViewModel? _cuentaConSeleccion;
     private bool _formularioAbrirVisible;
     private string _nombreMesaNueva = "";
@@ -39,13 +41,14 @@ public sealed class MesasViewModel : BaseViewModel
     private bool _recargando;
 
     public MesasViewModel(DatoMesa datoMesa, DatoCuenta datoCuenta, DatoProducto datoProducto,
-        DatoConsumo datoConsumo, DatoPago datoPago, IDialogos dialogos)
+        DatoConsumo datoConsumo, DatoPago datoPago, DatoUsuario datoUsuario, IDialogos dialogos)
     {
         _datoMesa = datoMesa;
         _datoCuenta = datoCuenta;
         _datoProducto = datoProducto;
         _datoConsumo = datoConsumo;
         _datoPago = datoPago;
+        _datoUsuario = datoUsuario;
         _dialogos = dialogos;
 
         RecargarCommand = new ComandoAsync(
@@ -59,6 +62,7 @@ public sealed class MesasViewModel : BaseViewModel
             () => !Ocupado && HaySeleccion && !string.IsNullOrWhiteSpace(NombreCuentaAgregar));
         CerrarMesaCommand = new ComandoAsync(CerrarMesaAsync, () => !Ocupado && HaySeleccion);
         MoverConsumosCommand = new ComandoRelay(AbrirMover, () => !Ocupado && HayDestino);
+        CancelarConsumoCommand = new ComandoRelay(AbrirCancelar, () => !Ocupado && HayUnoMarcado);
         QuitarSeleccionCommand = new ComandoRelay(QuitarSeleccion);
     }
 
@@ -82,6 +86,7 @@ public sealed class MesasViewModel : BaseViewModel
             if (CapturaActual is { } captura && value?.Id != captura.MesaId) CerrarCaptura();
             if (CobroActual is { } cobro && value?.Id != cobro.MesaId) CobroActual = null;
             if (MoverActual is { } mover && value?.Id != mover.MesaId) MoverActual = null;
+            if (CancelarActual is { } cancelar && value?.Id != cancelar.MesaId) CancelarActual = null;
             OnPropertyChanged(nameof(HaySeleccion));
             OnPropertyChanged(nameof(MostrarVacioDetalle));
             OnPropertyChanged(nameof(MostrarDetalle));
@@ -133,12 +138,25 @@ public sealed class MesasViewModel : BaseViewModel
         }
     }
 
+    /// <summary>Panel para cancelar un consumo (reemplaza el detalle de la mesa). Null si está cerrado.</summary>
+    public CancelarConsumoViewModel? CancelarActual
+    {
+        get => _cancelarActual;
+        private set
+        {
+            if (!SetProperty(ref _cancelarActual, value)) return;
+            OnPropertyChanged(nameof(EnCancelar));
+            OnPropertyChanged(nameof(MostrarDetalle));
+        }
+    }
+
     public bool EnCaptura => CapturaActual is not null;
     public bool EnCobro => CobroActual is not null;
     public bool EnMover => MoverActual is not null;
+    public bool EnCancelar => CancelarActual is not null;
 
     /// <summary>El panel derecho no muestra el detalle: antes de salir hay que pasar por PuedeSalirDelPanel.</summary>
-    public bool PanelOcupado => EnCaptura || EnCobro || EnMover;
+    public bool PanelOcupado => EnCaptura || EnCobro || EnMover || EnCancelar;
     public bool MostrarDetalle => HaySeleccion && !PanelOcupado;
 
     /// <summary>La única cuenta con consumos marcados. Null si no hay ninguno.</summary>
@@ -154,6 +172,7 @@ public sealed class MesasViewModel : BaseViewModel
             OnPropertyChanged(nameof(TextoSeleccion));
             OnPropertyChanged(nameof(AyudaSeleccion));
             MoverConsumosCommand.Notificar();
+            CancelarConsumoCommand.Notificar();
         }
     }
 
@@ -162,9 +181,15 @@ public sealed class MesasViewModel : BaseViewModel
     public string TextoSeleccion => CuentaConSeleccion?.SeleccionTexto ?? "";
     private bool HayDestino => CuentaConSeleccion is { } origen && Destinos(origen).Any();
 
-    public string AyudaSeleccion => HayConsumosMarcados && !HayDestino
-        ? "Para mover hace falta otra cuenta abierta en esta mesa."
-        : "";
+    /// <summary>Se cancela uno a la vez: cada cancelación lleva su motivo y su PIN.</summary>
+    private bool HayUnoMarcado => CuentaConSeleccion?.Seleccionados.Count == 1;
+
+    /// <summary>Por qué un botón de la barra está deshabilitado.</summary>
+    public string AyudaSeleccion => !HayConsumosMarcados ? "" : string.Join(" ", new[]
+    {
+        HayDestino ? "" : "Para mover hace falta otra cuenta abierta en esta mesa.",
+        HayUnoMarcado ? "" : "Para cancelar, marca un solo consumo."
+    }.Where(t => t.Length > 0));
 
     public string TextoVacioDetalle => HayMesas
         ? "Elige una mesa de la izquierda para ver sus cuentas."
@@ -235,6 +260,7 @@ public sealed class MesasViewModel : BaseViewModel
     public ComandoAsync AgregarCuentaCommand { get; }
     public ComandoAsync CerrarMesaCommand { get; }
     public ComandoRelay MoverConsumosCommand { get; }
+    public ComandoRelay CancelarConsumoCommand { get; }
     public ComandoRelay QuitarSeleccionCommand { get; }
 
     private void MostrarAbrirMesa()
@@ -330,6 +356,16 @@ public sealed class MesasViewModel : BaseViewModel
             MoverActual = null;
             return true;
         }
+        if (CancelarActual is { } cancelar)
+        {
+            if (cancelar.Ocupado)
+            {
+                Error("Espera a que se cancele el consumo.");
+                return false;
+            }
+            CancelarActual = null;
+            return true;
+        }
         if (CapturaActual is not { } captura) return true;
         if (!captura.PuedeDescartar()) return false;
         CerrarCaptura();
@@ -389,7 +425,7 @@ public sealed class MesasViewModel : BaseViewModel
     }
 
     // =====================================================================
-    // Mover consumos
+    // Mover y cancelar consumos
     // =====================================================================
 
     /// <summary>Se marcó o desmarcó un consumo. Solo una cuenta a la vez: marcar en otra limpia la anterior.</summary>
@@ -417,6 +453,19 @@ public sealed class MesasViewModel : BaseViewModel
             avisar: MostrarMensaje,
             alTerminar: (mensaje, esError) => { MoverActual = null; return RecargarTrasPanelAsync(mensaje, esError); },
             alSalir: () => { MoverActual = null; Mensaje = ""; });
+    }
+
+    private void AbrirCancelar()
+    {
+        if (Ocupado || PanelOcupado || MesaSeleccionada is not { } mesa || CuentaConSeleccion is not { } cuenta) return;
+        if (cuenta.Seleccionados is not [var consumo]) return;
+
+        Mensaje = "";
+        CancelarActual = new CancelarConsumoViewModel(mesa.Id, mesa.Nombre, cuenta, consumo, _datoConsumo, _datoUsuario,
+            avisar: MostrarMensaje,
+            alTerminar: (mensaje, esError) => { CancelarActual = null; return RecargarTrasPanelAsync(mensaje, esError); },
+            alSalir: () => { CancelarActual = null; Mensaje = ""; });
+        _ = CancelarActual.CargarAsync();
     }
 
     /// <summary>Mensajes de los paneles en la misma franja. Texto vacío = limpiar la franja.</summary>
@@ -474,10 +523,13 @@ public sealed class MesasViewModel : BaseViewModel
         {
             var cuentas = await _datoCuenta.ListarPorMesaAsync(mesa.Id);
             var consumos = await _datoConsumo.ListarActivosPorMesaAsync(mesa.Id);
+            var cancelados = await _datoConsumo.ListarCanceladosPorMesaAsync(mesa.Id);
             if (version != _versionCuentas) return;   // ya se eligió otra mesa
 
             var porCuenta = consumos.ToLookup(c => c.CuentaId);
-            foreach (var c in cuentas) Cuentas.Add(new CuentaViewModel(c, porCuenta[c.Id], AbrirCaptura, AbrirCobro, AlCambiarSeleccion));
+            var canceladosPorCuenta = cancelados.ToLookup(c => c.CuentaId);
+            foreach (var c in cuentas)
+                Cuentas.Add(new CuentaViewModel(c, porCuenta[c.Id], AbrirCaptura, AbrirCobro, AlCambiarSeleccion, canceladosPorCuenta[c.Id]));
         }
         catch (Exception ex)
         {
@@ -546,5 +598,6 @@ public sealed class MesasViewModel : BaseViewModel
         AgregarCuentaCommand.Notificar();
         CerrarMesaCommand.Notificar();
         MoverConsumosCommand.Notificar();
+        CancelarConsumoCommand.Notificar();
     }
 }

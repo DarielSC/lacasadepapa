@@ -7,9 +7,9 @@ using MySqlConnector;
 namespace lacasadepapa.Datos;
 
 /// <summary>
-/// Consumos de las cuentas: listar los activos, confirmar una comanda y mover entre cuentas de la misma mesa.
-/// Los consumos copian precio y costo del producto al guardarse. Ya confirmado, un consumo no se modifica:
-/// corregirlo es cancelarlo (con motivo y PIN del dueño), que llega en el paso siguiente.
+/// Consumos de las cuentas: listar, confirmar una comanda, mover entre cuentas de la misma mesa y cancelar.
+/// Los consumos copian precio y costo del producto al guardarse. Nunca se borran: cancelar cambia el estado y
+/// exige motivo y la autorización de un dueño.
 /// </summary>
 public class DatoConsumo
 {
@@ -32,6 +32,21 @@ public class DatoConsumo
               JOIN productos p ON p.id = co.producto_id
              WHERE c.mesa_id = @mesaId AND c.estado <> 'cancelada' AND co.estado = 'activo'
              ORDER BY co.creado_en, co.id", new { mesaId });
+        return filas.ToList();
+    }
+
+    /// <summary>Consumos cancelados de las cuentas no canceladas de la mesa. Solo para mostrarlos: no suman.</summary>
+    public async Task<List<Consumo>> ListarCanceladosPorMesaAsync(int mesaId)
+    {
+        await using var conn = _db.ObtenerConexion();
+        var filas = await conn.QueryAsync<Consumo>(@"
+            SELECT co.id, co.cuenta_id, co.producto_id, p.nombre AS producto_nombre,
+                   co.cantidad, co.precio_unitario, co.creado_en, co.motivo_cancelacion
+              FROM consumos co
+              JOIN cuentas c   ON c.id = co.cuenta_id
+              JOIN productos p ON p.id = co.producto_id
+             WHERE c.mesa_id = @mesaId AND c.estado <> 'cancelada' AND co.estado = 'cancelado'
+             ORDER BY co.cancelado_en, co.id", new { mesaId });
         return filas.ToList();
     }
 
@@ -214,6 +229,71 @@ public class DatoConsumo
             total += r.Cantidad * c.PrecioUnitario;
         }
         yield return $"{prefijo}{texto} · total {Dinero(total)}";
+    }
+
+    /// <summary>Largo máximo del motivo (VARCHAR(200) en el esquema).</summary>
+    private const int LargoMotivo = 200;
+
+    /// <summary>
+    /// Cancela un consumo activo de una cuenta abierta, en una sola transacción con la bitácora "cancelar_consumo".
+    /// Si se cancelan menos piezas de las que tiene, se divide: el original sigue activo con el resto y el renglón
+    /// nuevo queda cancelado. El PIN del dueño ya se validó (DatoUsuario.ValidarPinDuenoAsync); aquí se comprueba
+    /// que siga siendo un dueño activo.
+    /// </summary>
+    public async Task CancelarAsync(int cuentaId, RenglonConsumo renglon, string motivo, int duenoId, int actorId)
+    {
+        motivo = motivo.Trim();
+        if (motivo.Length == 0)
+            throw new ReglaNegocioException("Escribe el motivo de la cancelación.");
+        if (motivo.Length > LargoMotivo)
+            throw new ReglaNegocioException($"El motivo no puede pasar de {LargoMotivo} caracteres.");
+        ValidarRenglones([renglon]);
+
+        await using var conn = _db.ObtenerConexion();
+        await conn.OpenAsync();
+        await using var tx = await conn.BeginTransactionAsync();
+        await ApoyoDatos.ExigirUsuarioActivoAsync(conn, tx, actorId);
+
+        var dueno = await conn.ExecuteScalarAsync<string?>(
+            "SELECT nombre FROM usuarios WHERE id = @duenoId AND activo = 1 AND rol = 'dueno'", new { duenoId }, tx);
+        if (dueno is null)
+            throw new ReglaNegocioException("Solo un dueño activo puede autorizar la cancelación.");
+        var pidio = await conn.ExecuteScalarAsync<string>(
+            "SELECT nombre FROM usuarios WHERE id = @actorId", new { actorId }, tx);
+
+        var (mesa, cuentas) = await BloquearAbiertasAsync(conn, tx, [cuentaId]);
+        var actual = (await BloquearConsumosAsync(conn, tx, cuentaId, [renglon]))[renglon.ConsumoId];
+
+        var canceladoId = renglon.ConsumoId;
+        if (renglon.Cantidad == actual.Cantidad)
+        {
+            await conn.ExecuteAsync(@"
+                UPDATE consumos
+                   SET estado = 'cancelado', cancelado_por = @duenoId, cancelado_en = NOW(), motivo_cancelacion = @motivo
+                 WHERE id = @ConsumoId", new { duenoId, motivo, renglon.ConsumoId }, tx);
+        }
+        else
+        {
+            await conn.ExecuteAsync(@"
+                INSERT INTO consumos (cuenta_id, producto_id, cantidad, precio_unitario, costo_unitario,
+                                      folio_comanda, nota, usuario_id, creado_en,
+                                      estado, cancelado_por, cancelado_en, motivo_cancelacion)
+                SELECT cuenta_id, producto_id, @Cantidad, precio_unitario, costo_unitario,
+                       folio_comanda, nota, usuario_id, creado_en,
+                       'cancelado', @duenoId, NOW(), @motivo
+                  FROM consumos WHERE id = @ConsumoId",
+                new { renglon.Cantidad, duenoId, motivo, renglon.ConsumoId }, tx);
+            canceladoId = (int)await conn.ExecuteScalarAsync<long>("SELECT LAST_INSERT_ID()", transaction: tx);
+            await RestarAsync(conn, tx, renglon);
+        }
+
+        // El motivo va al final: si el detalle se corta a 500, el motivo completo está en el consumo
+        var cantidad = renglon.Cantidad == actual.Cantidad ? $"{renglon.Cantidad}×" : $"{renglon.Cantidad} de {actual.Cantidad}×";
+        await ApoyoDatos.RegistrarBitacoraAsync(conn, tx, actorId, "cancelar_consumo", "consumos", canceladoId,
+            $"Mesa «{mesa}» · cuenta «{cuentas[cuentaId]}»: {cantidad} {actual.ProductoNombre} " +
+            $"{Dinero(renglon.Cantidad * actual.PrecioUnitario)} · pidió {pidio} · autorizó {dueno} · motivo: {motivo}");
+
+        await tx.CommitAsync();
     }
 
     private static void ValidarRenglones(IReadOnlyList<RenglonConsumo> renglones)

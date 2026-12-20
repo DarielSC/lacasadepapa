@@ -8,7 +8,7 @@ using lacasadepapa.ViewModels;
 namespace lacasadepapa.Vistas;
 
 /// <summary>
-/// Pantalla de Mesas (compleja, MVVM). La lógica está en MesasViewModel, CapturaViewModel y CobroViewModel;
+/// Pantalla de Mesas (compleja, MVVM). La lógica está en MesasViewModel y en el ViewModel de cada panel;
 /// aquí solo se asigna el DataContext, se maneja el foco del teclado, se detecta el escáner
 /// y se pregunta por la comanda o el cobro en curso antes de cambiar de mesa.
 /// </summary>
@@ -73,6 +73,36 @@ public partial class VistaMesas : UserControl, IConfirmaSalida
             Dispatcher.BeginInvoke(() => listaPagos.MoveFocus(new TraversalRequest(FocusNavigationDirection.First)),
                 DispatcherPriority.Input);
     }
+
+    // ---------- Cancelar consumo: el PIN vive en un PasswordBox, que no se puede enlazar ----------
+
+    private void PanelCancelar_DataContextChanged(object sender, DependencyPropertyChangedEventArgs e)
+    {
+        if (e.OldValue is CancelarConsumoViewModel anterior) anterior.PinBorrado -= BorrarPin;
+        pwdAutoriza?.Clear();
+        if (e.NewValue is CancelarConsumoViewModel nuevo) nuevo.PinBorrado += BorrarPin;
+    }
+
+    private void PwdAutoriza_PasswordChanged(object sender, RoutedEventArgs e)
+    {
+        if (ViewModel?.CancelarActual is { } cancelar) cancelar.Pin = pwdAutoriza.Password;
+    }
+
+    /// <summary>PIN rechazado o cambio de dueño: se borra y queda listo para escribirlo otra vez.</summary>
+    private void BorrarPin()
+    {
+        pwdAutoriza.Clear();
+        Dispatcher.BeginInvoke(() => { if (pwdAutoriza.IsVisible) pwdAutoriza.Focus(); }, DispatcherPriority.Input);
+    }
+
+    private void TxtMotivo_IsVisibleChanged(object sender, DependencyPropertyChangedEventArgs e)
+    {
+        if (e.NewValue is true)
+            Dispatcher.BeginInvoke(() => txtMotivo.Focus(), DispatcherPriority.Input);
+    }
+
+    private void SoloDigitos(object sender, TextCompositionEventArgs e)
+        => e.Handled = !e.Text.All(char.IsDigit);
 
     private void SoloMonto(object sender, TextCompositionEventArgs e)
         => e.Handled = !e.Text.All(c => char.IsDigit(c) || c == '.');
@@ -149,6 +179,7 @@ public partial class VistaMesas : UserControl, IConfirmaSalida
         // Siempre se consume el Enter de un escaneo: que no pulse el botón enfocado ni dispare "Agregar cuenta"
         e.Handled = true;
         RestaurarCampo();
+        if (pwdAutoriza.IsKeyboardFocused) pwdAutoriza.Clear();   // un código escaneado no es un PIN
         ViewModel?.EscaneoRecibido(codigo);
     }
 
