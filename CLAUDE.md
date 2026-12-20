@@ -157,9 +157,9 @@ Los colores viven en `Recursos/Colores.xaml` y los estilos (BotonNavegacion, Bot
 - **Hecho y probado a mano:** captura de comandas: botón "Capturar" por cuenta, panel de captura (categorías, buscador, escáner, comanda con + y −), confirmar en una transacción, consumos confirmados visibles en el detalle de cada cuenta, pregunta antes de salir con comanda sin confirmar. Por confirmar: prueba con el Steren real y calibración del umbral.
 - **Menú real cargado** en la base de Dariel con `Sql/03_menu_real.sql`. Los 27 productos nuevos tienen **costo $0**: falta que el dueño los capture.
 - **Logo integrado** en login, marca de agua e ícono.
-- **Hecho, falta probar a mano:** cobro por cuenta (rama `fase1-cobro`). La base de Dariel necesita antes `Sql/04_metodo_transferencia.sql`.
-- **Siguiente:** probar el cobro → mover y cancelar consumos (en la pantalla de Mesas) → resumen del día (transferencias **separadas** de efectivo y Clip; propina por `metodo_propina`) → respaldo a USB con verificación.
-- **Cosmético pendiente:** estilizar el ComboBox del login, agrandar el texto de introducción, el panel derecho de Usuarios requiere scroll.
+- **Hecho y probado a mano:** cobro por cuenta (efectivo con cambio, Clip, transferencia, mixto y propina). Requiere la base en versión 2 (`Sql/04_metodo_transferencia.sql`).
+- **Siguiente:** mover y cancelar consumos (en la pantalla de Mesas) → resumen del día (transferencias **separadas** de efectivo y Clip; propina por `metodo_propina`) → respaldo a USB con verificación.
+- **Cosmético pendiente:** estilizar el ComboBox del login, agrandar el texto de introducción, el panel derecho de Usuarios requiere scroll. En el cobro: confirmación más grande y con los colores del sistema (hoy es un `MessageBox`), y quitar el "Recibir en efectivo" repetido (sale bajo el renglón Efectivo y bajo "Pagó con").
 - Por verificar: que el cajero solo vea Mesas, que la bitácora registre, y el prefijo `pbkdf2$` de los PIN.
 
 ## Pendientes de negocio (no inventar)
