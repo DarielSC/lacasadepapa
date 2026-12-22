@@ -314,6 +314,30 @@ public sealed class MesasViewModel : BaseViewModel
         Exito($"Mesa «{mesa.Nombre}» cerrada.");
     });
 
+    /// <summary>
+    /// Botón "Quitar cuenta" de una cuenta abierta sin consumos activos. Sin PIN: no hay dinero de por medio.
+    /// Primero la regla (no quitar la única cuenta de la mesa), después la confirmación; la base vuelve a revisarlo todo.
+    /// </summary>
+    private void QuitarCuenta(CuentaViewModel cuenta)
+    {
+        if (Ocupado || PanelOcupado || MesaSeleccionada is not { } mesa || !cuenta.PuedeQuitar) return;
+        _ = QuitarCuentaAsync(mesa, cuenta);
+    }
+
+    private Task QuitarCuentaAsync(MesaTarjetaViewModel mesa, CuentaViewModel cuenta) => EjecutarAsync("quitar la cuenta", async () =>
+    {
+        if (Cuentas.All(c => c.Id == cuenta.Id))
+        {
+            Error($"«{cuenta.Nombre}» es la única cuenta de la mesa «{mesa.Nombre}». Si la mesa se abrió por error, usa «Cerrar mesa».");
+            return;
+        }
+        if (!_dialogos.Confirmar($"¿Quitar la cuenta «{cuenta.Nombre}» de la mesa «{mesa.Nombre}»?")) return;
+
+        await _datoCuenta.QuitarAsync(cuenta.Id, ActorId);
+        await RecargarAsync(mesa.Id);
+        Exito($"Cuenta «{cuenta.Nombre}» quitada de la mesa «{mesa.Nombre}».");
+    });
+
     // =====================================================================
     // Captura de comanda
     // =====================================================================
@@ -529,7 +553,7 @@ public sealed class MesasViewModel : BaseViewModel
             var porCuenta = consumos.ToLookup(c => c.CuentaId);
             var canceladosPorCuenta = cancelados.ToLookup(c => c.CuentaId);
             foreach (var c in cuentas)
-                Cuentas.Add(new CuentaViewModel(c, porCuenta[c.Id], AbrirCaptura, AbrirCobro, AlCambiarSeleccion, canceladosPorCuenta[c.Id]));
+                Cuentas.Add(new CuentaViewModel(c, porCuenta[c.Id], AbrirCaptura, AbrirCobro, QuitarCuenta, AlCambiarSeleccion, canceladosPorCuenta[c.Id]));
         }
         catch (Exception ex)
         {

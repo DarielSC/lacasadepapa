@@ -71,7 +71,7 @@ Esquema en `Sql/01_esquema_lacasadepapa.sql` (leerlo antes de tocar datos). Tabl
 - **Bitácora:** registrar acciones relevantes (altas, cambios de precio/costo con detalle, cancelaciones, cambios de PIN, activar/desactivar). Nombres de `accion` en uso (snake_case, reutilizarlos):
   - usuarios: `crear_usuario`, `cambiar_pin`, `activar_usuario`, `desactivar_usuario`, `bloqueo_pin`
   - productos: `crear_categoria`, `activar_categoria` (al guardar un producto en una categoría inactiva), `carga_menu` (script 03), `crear_producto`, `editar_producto`, `cambiar_precio`, `cambiar_costo`
-  - mesas: `abrir_mesa`, `agregar_cuenta`, `cerrar_cuenta_vacia`, `cerrar_mesa`
+  - mesas: `abrir_mesa`, `agregar_cuenta`, `quitar_cuenta` (entidad `cuentas`; detalle con cuenta, mesa y motivo), `cerrar_cuenta_vacia`, `cerrar_mesa`
   - consumos: `capturar_consumos` (entidad `cuentas`; detalle con mesa, cuenta, "2× Cerveza, 1× Tacos" y total)
   - cobro: `cobrar_cuenta` (entidad `cuentas`; detalle con mesa, cuenta, total, cada pago y propina con su método)
   - corregir consumos: `mover_consumos` (entidad `cuentas`, la de origen; detalle con mesa, origen, destino, productos y total; si no cabe en 500 caracteres se reparte en varios registros), `cancelar_consumo` (entidad `consumos`; el usuario es quien lo pidió; detalle con quién autorizó, cantidad, monto y motivo)
@@ -88,6 +88,7 @@ Esquema en `Sql/01_esquema_lacasadepapa.sql` (leerlo antes de tocar datos). Tabl
 - **La mesa no se cierra sola:** la cierra el cajero (o el dueño) a mano, aunque todas sus cuentas estén pagadas.
 - No se puede cerrar una mesa con cuentas abiertas que tengan consumos activos (sin cobrar). Las cuentas abiertas sin consumos activos (vacías o con todo cancelado) pasan a `cerrada` con total $0 al cerrar la mesa y queda en bitácora.
 - Cuenta `cerrada` = pagada. En el detalle de la mesa se ven atenuadas con la etiqueta "Pagada", después de las abiertas.
+- **Quitar cuenta:** una cuenta abierta sin consumos activos (vacía o con todo cancelado) muestra "Quitar cuenta" en lugar de "Cobrar". Confirma "¿Quitar la cuenta «X» de la mesa «Y»?", sin PIN; cajero y dueño. Pasa a `cancelada` (motivo "Cuenta agregada por error", `cancelada_por` = quien la quitó), deja de verse en el detalle (con sus cancelados, que siguen en el resumen) y libera el nombre. No se permite si es la única cuenta de la mesa sin cuentas pagadas: para eso está "Cerrar mesa". `DatoCuenta.QuitarAsync` bloquea mesa → cuenta y, si ya tiene consumos activos (otra ventana capturó), no la quita.
 - Total de la mesa = consumos activos de sus cuentas no canceladas (no baja al cobrar una cuenta).
 - Los nombres de mesa y cuenta siguen la intercalación de la BD: "Mesa 1", "mesa 1" y "Mésa 1" chocan.
 
@@ -127,9 +128,11 @@ Esquema en `Sql/01_esquema_lacasadepapa.sql` (leerlo antes de tocar datos). Tabl
 - Cada acción abre su panel (`MoverConsumosViewModel`, `CancelarConsumoViewModel`) en lugar del detalle, como la captura y el cobro. Salir de estos dos **no pregunta**: solo se pierde la selección.
 - **Dividir:** si se eligen menos piezas de las que tiene el renglón, el original se queda con el resto y se crea uno nuevo con lo movido o cancelado, que copia precio, costo, hora, quién capturó, folio y nota. No se juntan renglones iguales en el destino.
 - **Mover** (cajero y dueño): uno o varios consumos, solo entre cuentas abiertas de la **misma mesa**. Entre mesas distintas no está permitido.
-- **Cancelar:** un consumo a la vez, con motivo (tres rápidos u "Otro" con texto) y **siempre** el PIN de un dueño activo, aunque el dueño esté en sesión. El PIN es la confirmación. No se puede deshacer ni hacer en una cuenta pagada.
+- **Cancelar:** un renglón (grupo) a la vez, con motivo (tres rápidos u "Otro" con texto) y **siempre** el PIN de un dueño activo, aunque el dueño esté en sesión. El PIN es la confirmación. No se puede deshacer ni hacer en una cuenta pagada.
 - `DatoUsuario.ValidarPinDuenoAsync` valida el PIN con los mismos intentos y bloqueo que el login (bloquearse aquí también bloquea el login). Va **antes** y aparte de la transacción de cancelar, para que el intento fallido siempre se cuente.
 - Los cancelados se ven al final de su cuenta, tachados y con su motivo; no suman ni salen en el cobro. `ListarActivosPorMesaAsync` y `ListarCanceladosPorMesaAsync` van separados a propósito.
+- **Agrupar al mostrar (solo visual):** en el detalle y en el cobro, `ConsumoViewModel.Agrupar` junta en un renglón los consumos con el mismo producto, precio unitario y estado (los cancelados, además, con el mismo motivo): "2× Cerveza 1 Litro $140.00". En la base siguen separados. Si el precio cambió entre comandas, van en renglones distintos.
+- Mover y cancelar trabajan sobre el renglón agrupado: se eligen de 1 al total del grupo y `LineaCantidadViewModel.ARenglones` toma las piezas de los consumos **más recientes** primero (divide el último si hace falta). Manda **todos** los consumos del grupo con la cantidad que se vio (los que no se tocan, con 0) para que `BloquearConsumosAsync` detecte cualquier cambio. Cancelar un grupo escribe un `cancelar_consumo` **por cada consumo cancelado** (el resumen saca de ahí quién lo pidió); `mover_consumos` junta el detalle por producto ("2 de 3× Cerveza").
 - `DatoConsumo.MoverAsync`/`CancelarAsync` bloquean mesa → cuentas (por id) → consumos. Si algo cambió desde que se mostró (pagada, movido, cancelado, otra cantidad) lanzan `ConsumosCambiadosException`: no se guarda nada, se cierra el panel y se recarga.
 
 ## Resumen del día
@@ -181,8 +184,9 @@ Los colores viven en `Recursos/Colores.xaml` y los estilos (BotonNavegacion, Bot
 - **Logo integrado** en login, marca de agua e ícono.
 - **Hecho y probado a mano:** cobro por cuenta (efectivo con cambio, Clip, transferencia, mixto y propina). Requiere la base en versión 2 (`Sql/04_metodo_transferencia.sql`).
 - **Mover y cancelar consumos** ya están en master.
-- **Hecho, falta probar a mano:** resumen del día (rama `fase1-resumen`).
-- **Siguiente:** probar el resumen → respaldo a USB con verificación.
+- **Hecho y probado a mano:** resumen del día (ya en master).
+- **Hecho, falta probar a mano:** quitar cuenta vacía y agrupar consumos iguales al mostrarlos (rama `fase1-mesas-mejoras`).
+- **Siguiente:** probar quitar cuenta y agrupar → respaldo a USB con verificación.
 - **Cosmético pendiente:** estilizar el ComboBox del login, agrandar el texto de introducción, el panel derecho de Usuarios requiere scroll. En el cobro: confirmación más grande y con los colores del sistema (hoy es un `MessageBox`), y quitar el "Recibir en efectivo" repetido (sale bajo el renglón Efectivo y bajo "Pagó con").
 - Por verificar: que el cajero solo vea Mesas, que la bitácora registre, y el prefijo `pbkdf2$` de los PIN.
 

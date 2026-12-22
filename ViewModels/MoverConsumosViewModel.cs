@@ -27,7 +27,7 @@ public sealed class MoverConsumosViewModel : BaseViewModel
         _avisar = avisar;
         _alTerminar = alTerminar;
 
-        Lineas = origen.Seleccionados.Select(c => new LineaCantidadViewModel(c.Consumo, Actualizar)).ToList();
+        Lineas = origen.Seleccionados.Select(c => new LineaCantidadViewModel(c, Actualizar)).ToList();
         Destinos = destinos.Select(d => new OpcionViewModel(d.Id, d.Nombre, ElegirDestino)).ToList();
         MoverCommand = new ComandoAsync(MoverAsync, () => _destino is not null && !Ocupado);
         VolverCommand = new ComandoRelay(alSalir, () => !Ocupado);
@@ -90,7 +90,7 @@ public sealed class MoverConsumosViewModel : BaseViewModel
         _avisar("", false);
         try
         {
-            await _datoConsumo.MoverAsync(CuentaId, destino.Id, Lineas.Select(l => l.ARenglon()).ToList(),
+            await _datoConsumo.MoverAsync(CuentaId, destino.Id, Lineas.SelectMany(l => l.ARenglones()).ToList(),
                 SesionUsuario.Actual?.Id ?? 0);
             guardado = true;
         }

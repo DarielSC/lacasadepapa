@@ -361,6 +361,11 @@
                                                         Width="120" Height="44" Margin="10,0,0,0"
                                                         Command="{Binding CobrarCommand}"
                                                         Visibility="{Binding PuedeCobrar, Converter={StaticResource BoolAVisible}}"/>
+                                                <!-- Cuenta abierta sin consumos activos: en lugar de "Cobrar" -->
+                                                <Button Grid.Column="3" Content="Quitar cuenta" Style="{StaticResource BotonSecundario}"
+                                                        Width="140" Height="44" Margin="10,0,0,0"
+                                                        Command="{Binding QuitarCommand}"
+                                                        Visibility="{Binding PuedeQuitar, Converter={StaticResource BoolAVisible}}"/>
                                             </Grid>
 
                                             <ItemsControl ItemsSource="{Binding Consumos}" Margin="0,8,0,0"

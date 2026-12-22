@@ -37,7 +37,7 @@ public sealed class CancelarConsumoViewModel : BaseViewModel
         _avisar = avisar;
         _alTerminar = alTerminar;
 
-        Linea = new LineaCantidadViewModel(consumo.Consumo, Actualizar);
+        Linea = new LineaCantidadViewModel(consumo, Actualizar);
         Motivos = MotivosRapidos.Select((m, i) => new OpcionViewModel(i, m, ElegirMotivo))
             .Append(new OpcionViewModel(MotivoOtro, "Otro", ElegirMotivo)).ToList();
         CancelarCommand = new ComandoAsync(CancelarAsync, () => !HayAyuda && !Ocupado);
@@ -186,7 +186,7 @@ public sealed class CancelarConsumoViewModel : BaseViewModel
             var resultado = await _datoUsuario.ValidarPinDuenoAsync(dueno.Id, pin);
             if (resultado.Exito)
             {
-                await _datoConsumo.CancelarAsync(CuentaId, Linea.ARenglon(), motivo, dueno.Id, SesionUsuario.Actual?.Id ?? 0);
+                await _datoConsumo.CancelarAsync(CuentaId, Linea.ARenglones(), motivo, dueno.Id, SesionUsuario.Actual?.Id ?? 0);
                 guardado = true;
             }
             else

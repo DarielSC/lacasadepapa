@@ -157,6 +157,7 @@ public class DatoConsumo
     {
         public int Id { get; set; }
         public int CuentaId { get; set; }
+        public int ProductoId { get; set; }
         public string ProductoNombre { get; set; } = "";
         public int Cantidad { get; set; }
         public decimal PrecioUnitario { get; set; }
@@ -167,6 +168,7 @@ public class DatoConsumo
     /// Mueve consumos a otra cuenta abierta de la misma mesa, en una sola transacción con la bitácora "mover_consumos".
     /// Si se mueven menos piezas de las que tiene el renglón, se divide: el original se queda con el resto y el nuevo
     /// conserva precio, costo, hora y quién capturó. Si algo cambió desde que se mostró, no se guarda nada.
+    /// Los renglones con Cantidad 0 son del mismo grupo en pantalla: solo se comprueba que no hayan cambiado.
     /// </summary>
     public async Task MoverAsync(int origenId, int destinoId, IReadOnlyList<RenglonConsumo> renglones, int actorId)
     {
@@ -182,7 +184,7 @@ public class DatoConsumo
         var (mesa, cuentas) = await BloquearAbiertasAsync(conn, tx, [origenId, destinoId]);
         var actuales = await BloquearConsumosAsync(conn, tx, origenId, renglones);
 
-        foreach (var r in renglones)
+        foreach (var r in renglones.Where(r => r.Cantidad > 0))
         {
             if (r.Cantidad == actuales[r.ConsumoId].Cantidad)
             {
@@ -206,19 +208,32 @@ public class DatoConsumo
         await tx.CommitAsync();
     }
 
-    /// <summary>Reparte los productos en los registros que hagan falta: el detalle admite 500 caracteres.</summary>
+    /// <summary>
+    /// Junta las piezas por producto y precio, como se ven en pantalla ("2 de 3× Cerveza"), y las reparte en los
+    /// registros que hagan falta: el detalle admite 500 caracteres.
+    /// </summary>
     private static IEnumerable<string> DetallesMover(string prefijo, IReadOnlyList<RenglonConsumo> renglones,
         Dictionary<int, ConsumoActual> actuales)
     {
         const int espacioTotal = 30;   // " · total $123456.00"
+        var grupos = renglones
+            .GroupBy(r => (actuales[r.ConsumoId].ProductoId, actuales[r.ConsumoId].PrecioUnitario))
+            .Select(g => new
+            {
+                actuales[g.First().ConsumoId].ProductoNombre,
+                g.Key.PrecioUnitario,
+                Movidas = g.Sum(r => r.Cantidad),
+                Habia = g.Sum(r => r.CantidadEsperada)
+            })
+            .Where(g => g.Movidas > 0);
+
         var texto = "";
         var total = 0m;
-        foreach (var r in renglones)
+        foreach (var g in grupos)
         {
-            var c = actuales[r.ConsumoId];
-            var pieza = r.Cantidad == c.Cantidad
-                ? $"{r.Cantidad}× {c.ProductoNombre}"
-                : $"{r.Cantidad} de {c.Cantidad}× {c.ProductoNombre}";
+            var pieza = g.Movidas == g.Habia
+                ? $"{g.Movidas}× {g.ProductoNombre}"
+                : $"{g.Movidas} de {g.Habia}× {g.ProductoNombre}";
             if (texto.Length > 0 && prefijo.Length + texto.Length + 2 + pieza.Length + espacioTotal > 500)
             {
                 yield return $"{prefijo}{texto} · total {Dinero(total)}";
@@ -226,7 +241,7 @@ public class DatoConsumo
                 total = 0;
             }
             texto += (texto.Length > 0 ? ", " : "") + pieza;
-            total += r.Cantidad * c.PrecioUnitario;
+            total += g.Movidas * g.PrecioUnitario;
         }
         yield return $"{prefijo}{texto} · total {Dinero(total)}";
     }
@@ -235,19 +250,21 @@ public class DatoConsumo
     private const int LargoMotivo = 200;
 
     /// <summary>
-    /// Cancela un consumo activo de una cuenta abierta, en una sola transacción con la bitácora "cancelar_consumo".
-    /// Si se cancelan menos piezas de las que tiene, se divide: el original sigue activo con el resto y el renglón
-    /// nuevo queda cancelado. El PIN del dueño ya se validó (DatoUsuario.ValidarPinDuenoAsync); aquí se comprueba
-    /// que siga siendo un dueño activo.
+    /// Cancela piezas de un renglón de pantalla (un grupo del mismo producto y precio, que en la base pueden ser varios
+    /// consumos) de una cuenta abierta, en una sola transacción. Si a un consumo se le cancelan menos piezas de las
+    /// que tiene, se divide: el original sigue activo con el resto y el nuevo queda cancelado. Cada consumo cancelado
+    /// lleva su registro "cancelar_consumo" (el resumen saca de ahí quién lo pidió). Los renglones con Cantidad 0
+    /// solo se comprueban. El PIN del dueño ya se validó (DatoUsuario.ValidarPinDuenoAsync); aquí se comprueba que
+    /// siga siendo un dueño activo.
     /// </summary>
-    public async Task CancelarAsync(int cuentaId, RenglonConsumo renglon, string motivo, int duenoId, int actorId)
+    public async Task CancelarAsync(int cuentaId, IReadOnlyList<RenglonConsumo> renglones, string motivo, int duenoId, int actorId)
     {
         motivo = motivo.Trim();
         if (motivo.Length == 0)
             throw new ReglaNegocioException("Escribe el motivo de la cancelación.");
         if (motivo.Length > LargoMotivo)
             throw new ReglaNegocioException($"El motivo no puede pasar de {LargoMotivo} caracteres.");
-        ValidarRenglones([renglon]);
+        ValidarRenglones(renglones);
 
         await using var conn = _db.ObtenerConexion();
         await conn.OpenAsync();
@@ -262,45 +279,52 @@ public class DatoConsumo
             "SELECT nombre FROM usuarios WHERE id = @actorId", new { actorId }, tx);
 
         var (mesa, cuentas) = await BloquearAbiertasAsync(conn, tx, [cuentaId]);
-        var actual = (await BloquearConsumosAsync(conn, tx, cuentaId, [renglon]))[renglon.ConsumoId];
+        var actuales = await BloquearConsumosAsync(conn, tx, cuentaId, renglones);
+        if (actuales.Values.Select(c => (c.ProductoId, c.PrecioUnitario)).Distinct().Count() != 1)
+            throw new ReglaNegocioException("Se cancela un producto a la vez.");
 
-        var canceladoId = renglon.ConsumoId;
-        if (renglon.Cantidad == actual.Cantidad)
+        foreach (var renglon in renglones.Where(r => r.Cantidad > 0))
         {
-            await conn.ExecuteAsync(@"
-                UPDATE consumos
-                   SET estado = 'cancelado', cancelado_por = @duenoId, cancelado_en = NOW(), motivo_cancelacion = @motivo
-                 WHERE id = @ConsumoId", new { duenoId, motivo, renglon.ConsumoId }, tx);
-        }
-        else
-        {
-            await conn.ExecuteAsync(@"
-                INSERT INTO consumos (cuenta_id, producto_id, cantidad, precio_unitario, costo_unitario,
-                                      folio_comanda, nota, usuario_id, creado_en,
-                                      estado, cancelado_por, cancelado_en, motivo_cancelacion)
-                SELECT cuenta_id, producto_id, @Cantidad, precio_unitario, costo_unitario,
-                       folio_comanda, nota, usuario_id, creado_en,
-                       'cancelado', @duenoId, NOW(), @motivo
-                  FROM consumos WHERE id = @ConsumoId",
-                new { renglon.Cantidad, duenoId, motivo, renglon.ConsumoId }, tx);
-            canceladoId = (int)await conn.ExecuteScalarAsync<long>("SELECT LAST_INSERT_ID()", transaction: tx);
-            await RestarAsync(conn, tx, renglon);
-        }
+            var actual = actuales[renglon.ConsumoId];
+            var canceladoId = renglon.ConsumoId;
+            if (renglon.Cantidad == actual.Cantidad)
+            {
+                await conn.ExecuteAsync(@"
+                    UPDATE consumos
+                       SET estado = 'cancelado', cancelado_por = @duenoId, cancelado_en = NOW(), motivo_cancelacion = @motivo
+                     WHERE id = @ConsumoId", new { duenoId, motivo, renglon.ConsumoId }, tx);
+            }
+            else
+            {
+                await conn.ExecuteAsync(@"
+                    INSERT INTO consumos (cuenta_id, producto_id, cantidad, precio_unitario, costo_unitario,
+                                          folio_comanda, nota, usuario_id, creado_en,
+                                          estado, cancelado_por, cancelado_en, motivo_cancelacion)
+                    SELECT cuenta_id, producto_id, @Cantidad, precio_unitario, costo_unitario,
+                           folio_comanda, nota, usuario_id, creado_en,
+                           'cancelado', @duenoId, NOW(), @motivo
+                      FROM consumos WHERE id = @ConsumoId",
+                    new { renglon.Cantidad, duenoId, motivo, renglon.ConsumoId }, tx);
+                canceladoId = (int)await conn.ExecuteScalarAsync<long>("SELECT LAST_INSERT_ID()", transaction: tx);
+                await RestarAsync(conn, tx, renglon);
+            }
 
-        // El motivo va al final: si el detalle se corta a 500, el motivo completo está en el consumo
-        var cantidad = renglon.Cantidad == actual.Cantidad ? $"{renglon.Cantidad}×" : $"{renglon.Cantidad} de {actual.Cantidad}×";
-        await ApoyoDatos.RegistrarBitacoraAsync(conn, tx, actorId, "cancelar_consumo", "consumos", canceladoId,
-            $"Mesa «{mesa}» · cuenta «{cuentas[cuentaId]}»: {cantidad} {actual.ProductoNombre} " +
-            $"{Dinero(renglon.Cantidad * actual.PrecioUnitario)} · pidió {pidio} · autorizó {dueno} · motivo: {motivo}");
+            // El motivo va al final: si el detalle se corta a 500, el motivo completo está en el consumo
+            var cantidad = renglon.Cantidad == actual.Cantidad ? $"{renglon.Cantidad}×" : $"{renglon.Cantidad} de {actual.Cantidad}×";
+            await ApoyoDatos.RegistrarBitacoraAsync(conn, tx, actorId, "cancelar_consumo", "consumos", canceladoId,
+                $"Mesa «{mesa}» · cuenta «{cuentas[cuentaId]}»: {cantidad} {actual.ProductoNombre} " +
+                $"{Dinero(renglon.Cantidad * actual.PrecioUnitario)} · pidió {pidio} · autorizó {dueno} · motivo: {motivo}");
+        }
 
         await tx.CommitAsync();
     }
 
     private static void ValidarRenglones(IReadOnlyList<RenglonConsumo> renglones)
     {
-        if (renglones.Count == 0)
+        // Cantidad 0 = renglón del mismo grupo en pantalla que no se toca: solo se comprueba que no haya cambiado
+        if (!renglones.Any(r => r.Cantidad > 0))
             throw new ReglaNegocioException("Elige al menos un consumo.");
-        if (renglones.Any(r => r.Cantidad < 1 || r.Cantidad > r.CantidadEsperada))
+        if (renglones.Any(r => r.Cantidad < 0 || r.Cantidad > r.CantidadEsperada))
             throw new ReglaNegocioException("La cantidad debe ser de 1 a las piezas que tiene el renglón.");
         if (renglones.Select(r => r.ConsumoId).Distinct().Count() != renglones.Count)
             throw new ReglaNegocioException("Hay un consumo repetido en la selección.");
@@ -344,7 +368,7 @@ public class DatoConsumo
         MySqlConnection conn, MySqlTransaction tx, int cuentaId, IReadOnlyList<RenglonConsumo> renglones)
     {
         var actuales = (await conn.QueryAsync<ConsumoActual>(@"
-                SELECT co.id, co.cuenta_id, p.nombre AS producto_nombre, co.cantidad, co.precio_unitario, co.estado
+                SELECT co.id, co.cuenta_id, co.producto_id, p.nombre AS producto_nombre, co.cantidad, co.precio_unitario, co.estado
                   FROM consumos co JOIN productos p ON p.id = co.producto_id
                  WHERE co.id IN @ids ORDER BY co.id FOR UPDATE OF co",
                 new { ids = renglones.Select(r => r.ConsumoId).ToList() }, tx))

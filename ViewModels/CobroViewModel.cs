@@ -273,7 +273,7 @@ public sealed class CobroViewModel : BaseViewModel
         try
         {
             var consumos = (await _datoConsumo.ListarActivosPorMesaAsync(MesaId)).Where(c => c.CuentaId == CuentaId).ToList();
-            Consumos = consumos.Select(c => new ConsumoViewModel(c)).ToList();
+            Consumos = ConsumoViewModel.Agrupar(consumos);
             _total = consumos.Sum(c => c.Subtotal);
             Actualizar();
         }

@@ -6,15 +6,16 @@ namespace lacasadepapa.ViewModels;
 public sealed class CuentaViewModel : BaseViewModel
 {
     public CuentaViewModel(Cuenta cuenta, IEnumerable<Consumo> consumos,
-        Action<CuentaViewModel> capturar, Action<CuentaViewModel> cobrar,
+        Action<CuentaViewModel> capturar, Action<CuentaViewModel> cobrar, Action<CuentaViewModel> quitar,
         Action<CuentaViewModel>? alCambiarSeleccion = null, IEnumerable<Consumo>? cancelados = null)
     {
         Cuenta = cuenta;
-        Consumos = consumos.Select(c => new ConsumoViewModel(c,
-            cuenta.EstaAbierta && alCambiarSeleccion is not null ? () => alCambiarSeleccion(this) : null)).ToList();
-        Cancelados = (cancelados ?? []).Select(c => new ConsumoViewModel(c)).ToList();
+        Consumos = ConsumoViewModel.Agrupar(consumos,
+            cuenta.EstaAbierta && alCambiarSeleccion is not null ? () => alCambiarSeleccion(this) : null);
+        Cancelados = ConsumoViewModel.Agrupar(cancelados ?? []);
         CapturarCommand = new ComandoRelay(() => capturar(this), () => PuedeCapturar);
         CobrarCommand = new ComandoRelay(() => cobrar(this), () => PuedeCobrar);
+        QuitarCommand = new ComandoRelay(() => quitar(this), () => PuedeQuitar);
     }
 
     public Cuenta Cuenta { get; }
@@ -31,16 +32,19 @@ public sealed class CuentaViewModel : BaseViewModel
     /// <summary>Solo se cobra una cuenta abierta con consumos activos.</summary>
     public bool PuedeCobrar => Cuenta.EstaAbierta && !SinConsumos;
 
-    /// <summary>Consumos activos de la cuenta, en orden de captura.</summary>
+    /// <summary>Una cuenta abierta sin consumos activos (vacía o con todo cancelado) se puede quitar; ocupa el lugar de "Cobrar".</summary>
+    public bool PuedeQuitar => Cuenta.EstaAbierta && SinConsumos;
+
+    /// <summary>Consumos activos de la cuenta, agrupados por producto y precio, en orden de captura.</summary>
     public IReadOnlyList<ConsumoViewModel> Consumos { get; }
 
-    /// <summary>Se ven tachados al final de la cuenta. No suman.</summary>
+    /// <summary>Se ven tachados al final de la cuenta, agrupados también por motivo. No suman.</summary>
     public IReadOnlyList<ConsumoViewModel> Cancelados { get; }
 
     public bool SinConsumos => Consumos.Count == 0;
     public string SinConsumosTexto => Cancelados.Count == 0 ? "Sin consumos todavía" : "Sin consumos activos";
 
-    /// <summary>Consumos marcados para mover o cancelar.</summary>
+    /// <summary>Renglones (grupos) marcados para mover o cancelar.</summary>
     public IReadOnlyList<ConsumoViewModel> Seleccionados => Consumos.Where(c => c.EsSeleccionado).ToList();
 
     public string SeleccionTexto
@@ -48,8 +52,8 @@ public sealed class CuentaViewModel : BaseViewModel
         get
         {
             var marcados = Seleccionados;
-            return $"«{Nombre}»: {Formato.Piezas(marcados.Sum(c => c.Consumo.Cantidad))} · " +
-                   Formato.Dinero(marcados.Sum(c => c.Consumo.Subtotal));
+            return $"«{Nombre}»: {Formato.Piezas(marcados.Sum(c => c.Cantidad))} · " +
+                   Formato.Dinero(marcados.Sum(c => c.Subtotal));
         }
     }
 
@@ -60,17 +64,23 @@ public sealed class CuentaViewModel : BaseViewModel
 
     public ComandoRelay CapturarCommand { get; }
     public ComandoRelay CobrarCommand { get; }
+    public ComandoRelay QuitarCommand { get; }
 }
 
-/// <summary>Consumo ya confirmado, en el detalle de la mesa ("2× Cerveza ... $60.00").</summary>
+/// <summary>
+/// Renglón de consumo ya confirmado en pantalla ("2× Cerveza ... $140.00"). Junta los consumos de la base con el
+/// mismo producto, precio unitario y estado (los cancelados, también con el mismo motivo). Es solo visual: en la base
+/// siguen separados, cada uno con su hora y quién lo capturó.
+/// </summary>
 public sealed class ConsumoViewModel : BaseViewModel
 {
     private bool _esSeleccionado;
 
+    /// <param name="renglones">Consumos de la base que forman el grupo, en orden de captura.</param>
     /// <param name="alCambiar">Se llama al marcarlo o desmarcarlo. Null = no se puede marcar (cuenta pagada o cobro).</param>
-    public ConsumoViewModel(Consumo consumo, Action? alCambiar = null)
+    private ConsumoViewModel(IReadOnlyList<Consumo> renglones, Action? alCambiar)
     {
-        Consumo = consumo;
+        Renglones = renglones;
         Seleccionable = alCambiar is not null;
         AlternarCommand = new ComandoRelay(() =>
         {
@@ -79,11 +89,28 @@ public sealed class ConsumoViewModel : BaseViewModel
         }, () => Seleccionable);
     }
 
-    public Consumo Consumo { get; }
-    public string Descripcion => $"{Consumo.Cantidad}× {Consumo.ProductoNombre}";
-    public string SubtotalTexto => Formato.Dinero(Consumo.Subtotal);
+    /// <summary>
+    /// Agrupa por producto, precio unitario y motivo de cancelación (null en los activos), en el orden en que
+    /// aparece cada grupo por primera vez. No mezclar activos con cancelados en la misma llamada.
+    /// </summary>
+    public static IReadOnlyList<ConsumoViewModel> Agrupar(IEnumerable<Consumo> consumos, Action? alCambiar = null)
+        => consumos
+            .GroupBy(c => (c.ProductoId, c.PrecioUnitario, c.MotivoCancelacion))
+            .Select(g => new ConsumoViewModel(g.ToList(), alCambiar))
+            .ToList();
 
-    public string MotivoTexto => $"Cancelado: {Consumo.MotivoCancelacion}";
+    /// <summary>Consumos de la base que forman el renglón, en orden de captura.</summary>
+    public IReadOnlyList<Consumo> Renglones { get; }
+
+    public string ProductoNombre => Renglones[0].ProductoNombre;
+    public decimal PrecioUnitario => Renglones[0].PrecioUnitario;
+    public int Cantidad => Renglones.Sum(r => r.Cantidad);
+    public decimal Subtotal => Renglones.Sum(r => r.Subtotal);
+
+    public string Descripcion => $"{Cantidad}× {ProductoNombre}";
+    public string SubtotalTexto => Formato.Dinero(Subtotal);
+
+    public string MotivoTexto => $"Cancelado: {Renglones[0].MotivoCancelacion}";
 
     public bool Seleccionable { get; }
     public ComandoRelay AlternarCommand { get; }

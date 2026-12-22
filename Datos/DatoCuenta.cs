@@ -6,7 +6,7 @@ using MySqlConnector;
 namespace lacasadepapa.Datos;
 
 /// <summary>
-/// Cuentas de una mesa: listar y agregar. (Se cobran en DatoPago; mover y cancelar consumos está en DatoConsumo.)
+/// Cuentas de una mesa: listar, agregar y quitar una vacía. (Se cobran en DatoPago; mover y cancelar consumos está en DatoConsumo.)
 /// Las reglas del negocio lanzan ReglaNegocioException con un mensaje listo para mostrar.
 /// </summary>
 public class DatoCuenta
@@ -74,5 +74,67 @@ public class DatoCuenta
 
         await tx.CommitAsync();
         return cuentaId;
+    }
+
+    /// <summary>Motivo que el esquema exige a una cuenta cancelada (ck_cuentas_cancelacion).</summary>
+    public const string MotivoQuitar = "Cuenta agregada por error";
+
+    private sealed class EstadoNombre
+    {
+        public string Nombre { get; set; } = "";
+        public string Estado { get; set; } = "";
+    }
+
+    /// <summary>
+    /// Quita de la mesa una cuenta abierta sin consumos activos: pasa a 'cancelada' (nada se borra) y libera su nombre.
+    /// No se permite si es la única cuenta abierta de una mesa sin cuentas pagadas: para eso está "Cerrar mesa".
+    /// Bloquea mesa y luego cuenta (el mismo orden que capturar, cobrar y cerrar mesa).
+    /// </summary>
+    public async Task QuitarAsync(int cuentaId, int actorId)
+    {
+        await using var conn = _db.ObtenerConexion();
+        await conn.OpenAsync();
+        await using var tx = await conn.BeginTransactionAsync();
+        await ApoyoDatos.ExigirUsuarioActivoAsync(conn, tx, actorId);
+
+        var mesaId = await conn.ExecuteScalarAsync<int?>(
+            "SELECT mesa_id FROM cuentas WHERE id = @cuentaId", new { cuentaId }, tx);
+        if (mesaId is null)
+            throw new ReglaNegocioException("Esa cuenta ya no existe.");
+
+        var mesa = await conn.QueryFirstAsync<EstadoNombre>(
+            "SELECT nombre, estado FROM mesas WHERE id = @mesaId FOR UPDATE", new { mesaId }, tx);
+        if (mesa.Estado != "abierta")
+            throw new ReglaNegocioException($"La mesa «{mesa.Nombre}» ya está cerrada.");
+
+        var cuenta = await conn.QueryFirstAsync<EstadoNombre>(
+            "SELECT nombre, estado FROM cuentas WHERE id = @cuentaId FOR UPDATE", new { cuentaId }, tx);
+        if (cuenta.Estado != "abierta")
+            throw new ReglaNegocioException(cuenta.Estado == "cerrada"
+                ? $"La cuenta «{cuenta.Nombre}» ya está pagada. No se puede quitar."
+                : $"La cuenta «{cuenta.Nombre}» ya se había quitado.");
+
+        var activos = await conn.ExecuteScalarAsync<int>(
+            "SELECT COUNT(*) FROM consumos WHERE cuenta_id = @cuentaId AND estado = 'activo'", new { cuentaId }, tx);
+        if (activos > 0)
+            throw new ReglaNegocioException(
+                $"La cuenta «{cuenta.Nombre}» ya tiene consumos (los capturaron desde otra ventana). No se quitó.");
+
+        var otras = await conn.ExecuteScalarAsync<int>(
+            "SELECT COUNT(*) FROM cuentas WHERE mesa_id = @mesaId AND id <> @cuentaId AND estado IN ('abierta','cerrada')",
+            new { mesaId, cuentaId }, tx);
+        if (otras == 0)
+            throw new ReglaNegocioException(
+                $"«{cuenta.Nombre}» es la única cuenta de la mesa «{mesa.Nombre}». Si la mesa se abrió por error, usa «Cerrar mesa».");
+
+        await conn.ExecuteAsync(@"
+            UPDATE cuentas
+               SET estado = 'cancelada', cerrada_en = NOW(), cancelada_por = @actorId, motivo_cancelacion = @motivo
+             WHERE id = @cuentaId", new { actorId, motivo = MotivoQuitar, cuentaId }, tx);
+
+        await ApoyoDatos.RegistrarBitacoraAsync(conn, tx, actorId, "quitar_cuenta", "cuentas", cuentaId,
+            $"Cuenta «{cuenta.Nombre}» quitada de la mesa «{mesa.Nombre}» · motivo: {MotivoQuitar}");
+
+        await tx.CommitAsync();
     }
 }

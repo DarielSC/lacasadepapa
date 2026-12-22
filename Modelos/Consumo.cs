@@ -29,5 +29,6 @@ public sealed record ResultadoComanda(int Piezas, decimal Total);
 
 /// <summary>Piezas de un consumo ya confirmado que se mueven o se cancelan.</summary>
 /// <param name="CantidadEsperada">Cantidad que tenía el renglón en pantalla; si en la BD ya es otra, no se guarda.</param>
-/// <param name="Cantidad">Cuántas mover o cancelar (1 a CantidadEsperada). Si son menos, se divide el renglón.</param>
+/// <param name="Cantidad">Cuántas mover o cancelar (0 a CantidadEsperada). Si son menos, se divide el renglón;
+/// 0 = es del mismo grupo en pantalla pero no se toca: solo se comprueba que no haya cambiado.</param>
 public sealed record RenglonConsumo(int ConsumoId, int CantidadEsperada, int Cantidad);
