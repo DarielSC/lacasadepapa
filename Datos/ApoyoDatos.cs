@@ -41,7 +41,7 @@ internal static class ApoyoDatos
     }
 
     public static Task RegistrarBitacoraAsync(MySqlConnection conn, IDbTransaction tx,
-        int usuarioId, string accion, string entidad, long? entidadId, string detalle)
+        int? usuarioId, string accion, string entidad, long? entidadId, string detalle)
         => conn.ExecuteAsync(
             "INSERT INTO bitacora (usuario_id, accion, entidad, entidad_id, detalle) " +
             "VALUES (@usuarioId, @accion, @entidad, @entidadId, @detalle)",

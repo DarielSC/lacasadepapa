@@ -1,0 +1,133 @@
+CÓMO RECUPERAR LA INFORMACIÓN CON UN RESPALDO
+La Casa de Papá
+=============================================
+
+Esta guía es para cuando la computadora se descompuso, se cambió por otra,
+o la información del sistema se perdió.
+
+Si tienes dudas en cualquier paso, detente y llama a soporte.
+Mientras tanto, anota las cuentas en papel.
+
+
+ANTES DE EMPEZAR
+----------------
+- NO borres nada, aunque parezca que ya no sirve.
+- Un respaldo trae la información hasta el momento en que se hizo.
+  Lo que se vendió después no viene ahí: hay que tenerlo en papel.
+- Necesitas:
+    1. La memoria USB de los respaldos.
+    2. La contraseña de MySQL (la tiene soporte o el dueño).
+    3. MySQL Workbench instalado en la computadora.
+
+
+PASO 1. BUSCA EL RESPALDO MÁS RECIENTE
+--------------------------------------
+Hay dos lugares:
+    - En la USB: carpeta "Respaldos La Casa de Papá".
+    - En la computadora: carpeta C:\LaCasaDePapa\Respaldos
+
+El nombre del archivo dice la fecha y la hora. Por ejemplo:
+    lacasadepapa_2026-12-23_224501.sql
+es del 23 de diciembre de 2026, a las 22:45 (10:45 de la noche).
+
+Elige el más reciente de los dos lugares. Si la información se dañó o se
+cambió por error, elige el último de ANTES del problema.
+
+No uses archivos que terminen en ".parcial": quedaron a medias.
+
+Copia el archivo al Escritorio y trabaja con esa copia.
+No lo abras ni lo modifiques.
+
+
+PASO 2. CIERRA EL SISTEMA
+-------------------------
+Cierra La Casa de Papá en la computadora.
+
+
+PASO 3. ENTRA A MYSQL WORKBENCH
+-------------------------------
+Abre MySQL Workbench, haz clic en la conexión de la computadora
+(casi siempre se llama "Local instance") y escribe la contraseña.
+
+Si no deja entrar, MySQL no está funcionando. Llama a soporte.
+
+
+PASO 4. CREA UN LUGAR NUEVO PARA LA INFORMACIÓN
+-----------------------------------------------
+La información se recupera en un lugar NUEVO, para no encimarla sobre
+la que ya existe.
+
+En la hoja en blanco de Workbench copia esta línea completa:
+
+CREATE DATABASE lacasadepapa_recuperada CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+y haz clic en el botón del rayo.
+
+Abajo debe salir una palomita verde. Si dice que ya existe
+("database exists"), usa otro nombre, por ejemplo lacasadepapa_recuperada2,
+y úsalo también en los pasos que siguen.
+
+
+PASO 5. CARGA EL RESPALDO
+-------------------------
+1. En el menú de arriba: Server > Data Import.
+2. Marca "Import from Self-Contained File".
+3. Con el botón de los tres puntos (...) elige el archivo del Escritorio.
+4. En "Default Target Schema" elige: lacasadepapa_recuperada
+   MUY IMPORTANTE: no elijas "lacasadepapa". Eso reemplazaría la
+   información que está ahí y no se puede deshacer.
+   Si "lacasadepapa_recuperada" no aparece en la lista, cierra y vuelve
+   a abrir Workbench.
+5. Haz clic en "Start Import" (abajo a la derecha).
+6. Espera a que diga "Import Completed" sin errores en rojo.
+   Si sale un error, toma una foto y llama a soporte.
+
+
+PASO 6. REVISA QUE ESTÉ LA INFORMACIÓN
+--------------------------------------
+En la hoja en blanco copia esta línea y haz clic en el rayo:
+
+SELECT MAX(pagado_en) AS ultimo_cobro, COUNT(*) AS cobros FROM lacasadepapa_recuperada.pagos;
+
+"ultimo_cobro" es la fecha del último cobro que trae el respaldo.
+Debe ser cercana a la fecha del archivo que elegiste.
+
+
+PASO 7. DILE AL SISTEMA QUE USE LA INFORMACIÓN RECUPERADA
+---------------------------------------------------------
+Haz este paso con soporte, si es posible.
+
+1. Abre la carpeta donde está instalado el sistema.
+2. Haz una copia del archivo "appsettings.json", por si acaso.
+3. Abre "appsettings.json" con el Bloc de notas.
+4. Busca donde dice:      Database=lacasadepapa;
+   y cámbialo por:        Database=lacasadepapa_recuperada;
+   No cambies nada más.
+5. Guarda y cierra.
+
+(Para soporte: si el sistema usa el usuario lacasadepapa_app, hay que darle
+permisos sobre la base recuperada. En una computadora nueva también hay que
+instalar MySQL y el sistema, y crear ese usuario. Ver el final de
+01_esquema_lacasadepapa.sql.)
+
+
+PASO 8. ABRE EL SISTEMA Y COMPRUEBA
+-----------------------------------
+1. Abre La Casa de Papá y entra con tu PIN de siempre
+   (el que tenías cuando se hizo el respaldo).
+2. Revisa las mesas abiertas, los productos y el Resumen del día.
+3. Captura lo que tengas en papel desde la hora del respaldo.
+4. Haz un respaldo nuevo con el botón "Respaldo".
+
+No borres la información anterior ni los respaldos viejos.
+Avisa a soporte que se hizo una recuperación.
+
+
+PARA QUE ESTO FUNCIONE CUANDO HAGA FALTA
+----------------------------------------
+- Haz el respaldo a la USB todos los días, al cerrar.
+- Si el sistema dice "Falta copiar a la USB", el respaldo solo está en la
+  computadora. Si la computadora se descompone, se pierde también.
+- Guarda la USB en un lugar seguro y lejos de la computadora. Trae toda la
+  información del negocio y no tiene contraseña.
+- Ten esta guía impresa junto con la USB.

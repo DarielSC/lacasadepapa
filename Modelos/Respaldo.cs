@@ -1,6 +1,6 @@
 namespace lacasadepapa.Modelos;
 
-/// <summary>Cuándo se hizo el último respaldo correcto y a partir de cuántas horas hay que avisar.</summary>
+/// <summary>Cuándo llegó a la USB el último respaldo (la copia local no cuenta) y a partir de cuántas horas hay que avisar.</summary>
 public sealed record EstadoRespaldo(DateTime? Ultimo, int HorasAlerta)
 {
     public bool EstaVencido(DateTime ahora) => Ultimo is not { } u || ahora - u > TimeSpan.FromHours(HorasAlerta);
@@ -13,7 +13,8 @@ public class RegistroRespaldo
     public string Accion { get; set; } = "";
     public string? Usuario { get; set; }
     public string? Detalle { get; set; }
-    public bool Correcto => Accion == "respaldo_usb";
+    public bool EnUsb => Accion == "respaldo_usb";
+    public bool SoloLocal => Accion == "respaldo_local";
 }
 
 /// <summary>Lo que se necesita de MySQL para sacar el respaldo.</summary>
@@ -21,5 +22,9 @@ public sealed record OrigenRespaldo(
     string Servidor, uint Puerto, string BaseDatos, string Usuario, string Contrasena,
     string CarpetaMySql, IReadOnlyList<string> Tablas);
 
-/// <summary>Un respaldo ya copiado a la USB y comprobado.</summary>
-public sealed record ResultadoRespaldo(string Ruta, long Bytes, bool PocoEspacio);
+/// <summary>
+/// Un respaldo ya comprobado. Al menos una de las dos copias existe; la que falta trae su motivo
+/// (FallaUsb es null con RutaUsb null cuando simplemente no había USB).
+/// </summary>
+public sealed record ResultadoRespaldo(
+    string Archivo, long Bytes, string? RutaLocal, string? FallaLocal, string? RutaUsb, string? FallaUsb, bool PocoEspacioUsb);

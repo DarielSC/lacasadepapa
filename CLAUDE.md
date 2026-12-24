@@ -32,7 +32,7 @@ Vistas/        Windows y UserControls (LoginWindow, VistaUsuarios, VistaProducto
 ViewModels/    solo para pantallas complejas
 Utilidades/    HashPin, SesionUsuario, ReglaNegocioException, Registro
 Recursos/      Colores.xaml, Estilos.xaml, logo.png, logo.ico
-Sql/           01_esquema_lacasadepapa.sql, 02_datos_ejemplo_lacasadepapa.sql, 03_menu_real.sql, 04_metodo_transferencia.sql, pruebas_mesas.sql, pruebas_resumen.sql
+Sql/           01_esquema_lacasadepapa.sql, 02_datos_ejemplo_lacasadepapa.sql, 03_menu_real.sql, 04_metodo_transferencia.sql, pruebas_mesas.sql, pruebas_resumen.sql, RESTAURAR_RESPALDO.txt
 ```
 - Piezas compartidas que ya existen (reutilizarlas, no duplicarlas):
   - `ViewModels/BaseViewModel` (INotifyPropertyChanged), `ComandoRelay`, `ComandoAsync`.
@@ -147,13 +147,15 @@ Esquema en `Sql/01_esquema_lacasadepapa.sql` (leerlo antes de tocar datos). Tabl
 
 ## Respaldo a USB
 - Botón "Respaldo" en la barra superior (cajero y dueño) → `RespaldoWindow` (simple, code-behind). El historial solo lo ve el dueño. La barra inferior muestra el último respaldo, en terracota si pasó de `respaldo_alerta_horas`.
-- Al **salir del sistema** con el respaldo vencido se ofrece hacerlo: Sí (si no se completa, no sale), No (sale) o Cancelar. "Cerrar sesión" no pregunta.
-- `Logica/ServicioRespaldo`: `mysqldump` (se ubica con `@@basedir`) a un temporal → revisa la marca final y que estén todas las tablas → copia a la USB como `.parcial` → compara SHA-256 leyendo del dispositivo, sin caché → le pone su nombre `.sql`. El temporal siempre se borra.
-- Se verifica el **archivo**, no se prueba restaurarlo.
+- Se guardan **dos copias**: en `C:\LaCasaDePapa\Respaldos` (fija; se conservan las últimas 30, solo se quitan archivos con el nombre exacto del sistema) y en la USB. Son independientes: si una falla se intenta la otra. Sin USB queda la local y avisa "Falta copiar a la USB".
+- **El respaldo vencido solo cuenta los que llegaron a la USB** (`respaldo_usb`).
+- Al **salir del sistema** con el respaldo vencido (cerrar `MainWindow` o el login) se ofrece hacerlo, con `RespaldoWindow.PermiteSalir`: Sí (si no quedó ninguna copia, no sale; con la local basta), No (sale) o Cancelar. "Cerrar sesión" no pregunta: vuelve al login. Desde el login no hay sesión: se permite y la bitácora queda sin usuario. En el primer uso o sin conexión no se ofrece.
+- `Logica/ServicioRespaldo`: `mysqldump` (se ubica con `@@basedir`) a un temporal → revisa la marca final y que estén todas las tablas → copia a cada destino como `.parcial` → compara SHA-256 leyendo del dispositivo, sin caché → le pone su nombre `.sql`. El temporal siempre se borra.
+- Se verifica el **archivo**, no se prueba restaurarlo. Restauración probada a mano el 2026-12-23: las 12 tablas idénticas a la base real. Pasos para el dueño en `Sql/RESTAURAR_RESPALDO.txt` (siempre en una base nueva: el volcado trae `DROP TABLE` y encima de `lacasadepapa` la reemplazaría).
 - En la USB (`Respaldos La Casa de Papá/lacasadepapa_AAAA-MM-DD_HHmmss.sql`) **nunca se borran respaldos anteriores**; avisa si queda poco espacio.
 - Solo memorias extraíbles: los discos externos aparecen como fijos y no se listan. Con varias memorias se elige a mano.
 - El `.sql` **no va cifrado** y no trae `CREATE DATABASE`: se restaura sobre una base vacía. Si se agregan procedimientos almacenados, añadir `--routines` y sus permisos.
-- Bitácora (entidad `respaldos`): `respaldo_usb` (de aquí sale el último respaldo) y `respaldo_fallido`.
+- Bitácora (entidad `respaldos`): `respaldo_usb` (de aquí sale el último respaldo), `respaldo_local` (falta copiar a la USB) y `respaldo_fallido`.
 
 ## Roles (Fase 1)
 - **Cajero:** abre mesas y cuentas, captura comandas, mueve consumos, cobra. Solo ve la pestaña Mesas. También puede hacer el respaldo a USB.
@@ -197,7 +199,7 @@ Los colores viven en `Recursos/Colores.xaml` y los estilos (BotonNavegacion, Bot
 - **Hecho y probado a mano:** resumen del día (ya en master).
 - **Hecho y probado a mano:** quitar cuenta vacía y agrupar consumos iguales al mostrarlos (ya en master).
 - **Hecho, falta probar con una USB real:** respaldo a USB con verificación (rama `fase1-respaldo`).
-- **Siguiente:** probar el respaldo y una restauración → pendientes cosméticos y por verificar de la Fase 1.
+- **Siguiente:** probar el respaldo con USB → pendientes cosméticos y por verificar de la Fase 1.
 - **Cosmético pendiente:** estilizar el ComboBox del login, agrandar el texto de introducción, el panel derecho de Usuarios requiere scroll. En el cobro: confirmación más grande y con los colores del sistema (hoy es un `MessageBox`), y quitar el "Recibir en efectivo" repetido (sale bajo el renglón Efectivo y bajo "Pagó con").
 - Por verificar: que el cajero solo vea Mesas, que la bitácora registre, y el prefijo `pbkdf2$` de los PIN.
 
@@ -207,7 +209,7 @@ Los colores viven en `Recursos/Colores.xaml` y los estilos (BotonNavegacion, Bot
 - Manejo de cortesías (hoy una cuenta con consumos que suman $0 no se puede cobrar e impide cerrar la mesa).
 - Corregir un cobro equivocado: requiere cambio al esquema, función del dueño con PIN.
 - Si el cajero ve o no el Resumen del día (hoy: no).
-- Procedimiento escrito del dueño si MySQL no arranca.
+- Procedimiento escrito del dueño si MySQL no arranca (restaurar un respaldo ya está en `Sql/RESTAURAR_RESPALDO.txt`).
 - Pedidos desde el celular: clientes o meseros.
 - Captura de consumos: ¿el cajero escribe el número de comanda en papel (`folio_comanda`, opcional en el esquema)? Hoy no se captura.
 

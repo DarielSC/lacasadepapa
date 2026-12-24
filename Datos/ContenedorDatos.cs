@@ -2,7 +2,7 @@ namespace lacasadepapa.Datos;
 
 /// <summary>
 /// Agrupa las clases de acceso a datos. Se crea una vez en App.xaml.cs y se pasa
-/// a MainWindow y a las vistas (LoginWindow solo recibe Usuarios).
+/// a MainWindow y a las vistas (LoginWindow solo recibe Usuarios y Respaldos).
 /// </summary>
 public sealed class ContenedorDatos
 {

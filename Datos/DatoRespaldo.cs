@@ -17,7 +17,7 @@ public class DatoRespaldo
 
     public DatoRespaldo(DatabaseHelper db) => _db = db;
 
-    /// <summary>Fecha del último respaldo correcto y horas para avisar (configuracion: respaldo_alerta_horas).</summary>
+    /// <summary>Fecha del último respaldo que llegó a la USB y horas para avisar (configuracion: respaldo_alerta_horas).</summary>
     public async Task<EstadoRespaldo> ObtenerEstadoAsync()
     {
         await using var conn = _db.ObtenerConexion();
@@ -30,15 +30,18 @@ public class DatoRespaldo
         return new EstadoRespaldo(ultimo, valido ? horas : HorasAlertaPredeterminadas);
     }
 
-    /// <summary>Comprueba que quien lo pide siga activo (cajero o dueño) y reúne lo necesario para respaldar.</summary>
-    public async Task<OrigenRespaldo> PrepararAsync(int actorId)
+    /// <summary>
+    /// Comprueba que quien lo pide siga activo (cajero o dueño) y reúne lo necesario para respaldar.
+    /// actorId null = al salir desde el login, sin nadie en sesión: se permite y queda en la bitácora sin usuario.
+    /// </summary>
+    public async Task<OrigenRespaldo> PrepararAsync(int? actorId)
     {
         await using var conn = _db.ObtenerConexion();
         // Se lee antes de abrir: al abrir, MySqlConnector quita la contraseña de ConnectionString
         var cadena = new MySqlConnectionStringBuilder(conn.ConnectionString);
         await conn.OpenAsync();
         await using var tx = await conn.BeginTransactionAsync();
-        await ApoyoDatos.ExigirUsuarioActivoAsync(conn, tx, actorId);
+        if (actorId is { } id) await ApoyoDatos.ExigirUsuarioActivoAsync(conn, tx, id);
         var carpeta = await conn.ExecuteScalarAsync<string>("SELECT @@basedir", transaction: tx) ?? "";
         var tablas = (await conn.QueryAsync<string>(
             "SELECT table_name FROM information_schema.tables " +
@@ -48,11 +51,14 @@ public class DatoRespaldo
             carpeta, tablas);
     }
 
-    public Task RegistrarCorrectoAsync(int actorId, string detalle) => RegistrarAsync(actorId, "respaldo_usb", detalle);
+    public Task RegistrarUsbAsync(int? actorId, string detalle) => RegistrarAsync(actorId, "respaldo_usb", detalle);
 
-    public Task RegistrarFallidoAsync(int actorId, string detalle) => RegistrarAsync(actorId, "respaldo_fallido", detalle);
+    /// <summary>Solo quedó la copia en la computadora: no cuenta para el aviso de respaldo vencido.</summary>
+    public Task RegistrarLocalAsync(int? actorId, string detalle) => RegistrarAsync(actorId, "respaldo_local", detalle);
 
-    private async Task RegistrarAsync(int actorId, string accion, string detalle)
+    public Task RegistrarFallidoAsync(int? actorId, string detalle) => RegistrarAsync(actorId, "respaldo_fallido", detalle);
+
+    private async Task RegistrarAsync(int? actorId, string accion, string detalle)
     {
         await using var conn = _db.ObtenerConexion();
         await conn.OpenAsync();
@@ -71,7 +77,7 @@ public class DatoRespaldo
         var lista = (await conn.QueryAsync<RegistroRespaldo>(@"
             SELECT b.creado_en, b.accion, u.nombre AS usuario, b.detalle
               FROM bitacora b LEFT JOIN usuarios u ON u.id = b.usuario_id
-             WHERE b.accion IN ('respaldo_usb', 'respaldo_fallido')
+             WHERE b.accion IN ('respaldo_usb', 'respaldo_local', 'respaldo_fallido')
              ORDER BY b.id DESC LIMIT 60", transaction: tx)).ToList();
         await tx.CommitAsync();
         return lista;

@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Controls;
@@ -15,12 +16,38 @@ public partial class LoginWindow : Window
     private enum Modo { Entrada, PrimerUso, SinConexion }
 
     private readonly DatoUsuario _datos;
+    private readonly DatoRespaldo _respaldos;
 
-    public LoginWindow(DatoUsuario datos)
+    /// <summary>Null si no se ha consultado, no se pudo o es el primer uso: entonces no se pregunta al salir.</summary>
+    private EstadoRespaldo? _respaldo;
+
+    public LoginWindow(DatoUsuario datos, DatoRespaldo respaldos)
     {
         InitializeComponent();
         _datos = datos;
+        _respaldos = respaldos;
         Loaded += async (_, _) => await CargarAsync();
+        Closing += AlCerrar;
+    }
+
+    /// <summary>Cerrar el login sin entrar es salir del sistema: se ofrece el respaldo igual que en MainWindow.</summary>
+    private void AlCerrar(object? sender, CancelEventArgs e)
+    {
+        if (DialogResult == true) return;
+        if (!RespaldoWindow.PermiteSalir(this, _respaldos, _respaldo)) e.Cancel = true;
+    }
+
+    private async Task CargarRespaldoAsync()
+    {
+        try
+        {
+            _respaldo = await _respaldos.ObtenerEstadoAsync();
+        }
+        catch (Exception ex)
+        {
+            // No impide entrar: solo no se ofrecerá el respaldo al salir
+            Registro.Error("Login: consultar el último respaldo", ex);
+        }
     }
 
     // ---------- Carga inicial ----------
@@ -40,6 +67,7 @@ public partial class LoginWindow : Window
             cmbUsuario.ItemsSource = usuarios;
             if (usuarios.Count > 0) cmbUsuario.SelectedIndex = 0;
             MostrarModo(Modo.Entrada);
+            await CargarRespaldoAsync();
         }
         catch (Exception ex)
         {

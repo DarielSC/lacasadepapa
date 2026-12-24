@@ -41,7 +41,7 @@ public partial class App : Application
         // Ciclo: login → ventana principal → (cerrar sesión) → login...
         while (true)
         {
-            var login = new LoginWindow(datos.Usuarios);
+            var login = new LoginWindow(datos.Usuarios, datos.Respaldos);
             if (login.ShowDialog() != true) break;
 
             var principal = new MainWindow(datos);

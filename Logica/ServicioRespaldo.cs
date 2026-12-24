@@ -2,18 +2,22 @@ using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
+using System.Text.RegularExpressions;
 using lacasadepapa.Modelos;
 using lacasadepapa.Utilidades;
 
 namespace lacasadepapa.Logica;
 
 /// <summary>
-/// Respaldo de la base a una memoria USB: mysqldump a un archivo temporal, revisión de que salió completo,
-/// copia a la USB y comparación de la copia con el original. En la USB nunca se borran respaldos anteriores.
+/// Respaldo de la base: mysqldump a un archivo temporal, revisión de que salió completo, copia a la carpeta
+/// local y a la memoria USB, y comparación de cada copia con el original.
+/// En la carpeta local se conservan los últimos 30; en la USB nunca se borran respaldos anteriores.
 /// </summary>
 public static class ServicioRespaldo
 {
     public const string NombreCarpeta = "Respaldos La Casa de Papá";
+    public const string CarpetaLocal = @"C:\LaCasaDePapa\Respaldos";
+    public const int CopiasLocales = 30;
     private static readonly TimeSpan TiempoMaximo = TimeSpan.FromMinutes(10);
     private const long EspacioMinimo = 100L * 1024 * 1024;
 
@@ -24,8 +28,12 @@ public static class ServicioRespaldo
     public static List<DriveInfo> UnidadesUsb() =>
         DriveInfo.GetDrives().Where(d => d.DriveType == DriveType.Removable && d.IsReady).ToList();
 
-    /// <summary>Hace el respaldo completo. Si algo falla, en la USB no queda ningún .sql incompleto.</summary>
-    public static async Task<ResultadoRespaldo> RespaldarAsync(OrigenRespaldo origen, string raizUsb)
+    /// <summary>
+    /// Hace el respaldo completo; raizUsb null = no hay USB, solo copia local. Las dos copias son independientes:
+    /// si una falla se intenta la otra, y solo es error si no quedó ninguna. Nunca queda un .sql incompleto.
+    /// </summary>
+    public static async Task<ResultadoRespaldo> RespaldarAsync(
+        OrigenRespaldo origen, string? raizUsb, string carpetaLocal = CarpetaLocal)
     {
         var nombre = $"{origen.BaseDatos}_{DateTime.Now:yyyy-MM-dd_HHmmss}.sql";
         var temporal = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}_{nombre}");
@@ -33,11 +41,83 @@ public static class ServicioRespaldo
         {
             await VolcarAsync(origen, temporal);
             await Task.Run(() => RevisarVolcado(temporal, origen.Tablas));
-            return await Task.Run(() => CopiarYComparar(temporal, raizUsb, nombre));
+            return await Task.Run(() => GuardarCopias(temporal, nombre, origen.BaseDatos, raizUsb, carpetaLocal));
         }
         finally
         {
             BorrarPropio(temporal);
+        }
+    }
+
+    private static ResultadoRespaldo GuardarCopias(
+        string temporal, string nombre, string baseDatos, string? raizUsb, string carpetaLocal)
+    {
+        var bytes = new FileInfo(temporal).Length;
+        string? rutaLocal = null, fallaLocal = null, rutaUsb = null, fallaUsb = null;
+        try
+        {
+            rutaLocal = CopiarYComparar(temporal, carpetaLocal, nombre, "la carpeta de la computadora");
+        }
+        catch (ReglaNegocioException ex)
+        {
+            fallaLocal = ex.Message;
+        }
+
+        if (raizUsb is not null)
+        {
+            try
+            {
+                rutaUsb = CopiarYComparar(temporal, Path.Combine(raizUsb, NombreCarpeta), nombre, "la USB");
+            }
+            catch (ReglaNegocioException ex)
+            {
+                fallaUsb = ex.Message;
+            }
+        }
+
+        if (rutaLocal is null && rutaUsb is null)
+            throw new ReglaNegocioException($"{fallaLocal} {fallaUsb}".Trim());
+
+        // Solo después de tener la copia nueva comprobada
+        if (rutaLocal is not null) QuitarLocalesViejos(carpetaLocal, baseDatos, nombre);
+        return new ResultadoRespaldo(nombre, bytes, rutaLocal, fallaLocal, rutaUsb, fallaUsb,
+            rutaUsb is not null && HayPocoEspacio(rutaUsb, bytes));
+    }
+
+    private static bool HayPocoEspacio(string ruta, long bytes)
+    {
+        try
+        {
+            return new DriveInfo(ruta).AvailableFreeSpace < Math.Max(EspacioMinimo, bytes * 30);
+        }
+        catch (IOException ex)
+        {
+            // La copia ya se comprobó; que saquen la USB en este momento no la invalida
+            Registro.Error("Respaldo: revisar el espacio de la USB", ex);
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Deja los últimos 30 respaldos de la carpeta local. Solo toca archivos con el nombre exacto que pone
+    /// este sistema para esta base, y nunca el que se acaba de hacer (aunque el reloj se haya atrasado).
+    /// </summary>
+    internal static void QuitarLocalesViejos(string carpeta, string baseDatos, string recien)
+    {
+        var patron = new Regex($@"^{Regex.Escape(baseDatos)}_\d{{4}}-\d{{2}}-\d{{2}}_\d{{6}}\.sql$", RegexOptions.IgnoreCase);
+        try
+        {
+            var viejos = Directory.GetFiles(carpeta)
+                .Where(r => patron.IsMatch(Path.GetFileName(r)))
+                .Where(r => !Path.GetFileName(r).Equals(recien, StringComparison.OrdinalIgnoreCase))
+                .OrderByDescending(Path.GetFileName, StringComparer.OrdinalIgnoreCase)
+                .Skip(CopiasLocales - 1)
+                .ToList();
+            foreach (var viejo in viejos) BorrarPropio(viejo);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Registro.Error("Respaldo: quitar copias locales viejas", ex);
         }
     }
 
@@ -112,20 +192,20 @@ public static class ServicioRespaldo
             throw new InvalidDataException("Al volcado le faltan tablas: " + string.Join(", ", faltan));
     }
 
-    private static ResultadoRespaldo CopiarYComparar(string original, string raizUsb, string nombre)
+    /// <summary>Copia a la carpeta (la crea si falta) y comprueba. Devuelve la ruta final.</summary>
+    /// <param name="lugar">Cómo se nombra el destino en los mensajes.</param>
+    private static string CopiarYComparar(string original, string destino, string nombre, string lugar)
     {
-        var bytes = new FileInfo(original).Length;
         string? parcial = null;
         try
         {
-            var unidad = new DriveInfo(raizUsb);
-            if (unidad.AvailableFreeSpace <= bytes)
-                throw new ReglaNegocioException("No hay espacio suficiente en la USB. Usa otra memoria; no borres los respaldos anteriores.");
+            if (new DriveInfo(destino).AvailableFreeSpace <= new FileInfo(original).Length)
+                throw new ReglaNegocioException($"No hay espacio suficiente en {lugar}.");
 
-            var carpeta = Directory.CreateDirectory(Path.Combine(raizUsb, NombreCarpeta)).FullName;
+            var carpeta = Directory.CreateDirectory(destino).FullName;
             var final = Path.Combine(carpeta, nombre);
 
-            // Se copia con otro nombre: si sacan la USB a la mitad, no queda un .sql que parezca bueno
+            // Se copia con otro nombre: si sacan la USB o se apaga la computadora a la mitad, no queda un .sql que parezca bueno
             var copia = final + ".parcial";
             using (var entrada = File.OpenRead(original))
             using (var salida = new FileStream(copia, FileMode.CreateNew, FileAccess.Write, FileShare.None))
@@ -140,17 +220,17 @@ public static class ServicioRespaldo
             if (!huella.AsSpan().SequenceEqual(HuellaDelDispositivo(copia)))
             {
                 Registro.Aviso("Respaldo", $"La copia {copia} no coincide con el original.");
-                throw new ReglaNegocioException("La copia en la USB salió dañada. Intenta de nuevo o usa otra memoria.");
+                throw new ReglaNegocioException($"La copia en {lugar} salió dañada.");
             }
 
             File.Move(copia, final);
             parcial = null;
-            return new ResultadoRespaldo(final, bytes, unidad.AvailableFreeSpace < Math.Max(EspacioMinimo, bytes * 30));
+            return final;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            Registro.Error("Respaldo: copiar a la USB " + raizUsb, ex);
-            throw new ReglaNegocioException("No se pudo guardar en la USB. Revisa que siga conectada y que no esté protegida contra escritura.");
+            Registro.Error("Respaldo: copiar a " + destino, ex);
+            throw new ReglaNegocioException($"No se pudo guardar en {lugar}.");
         }
         finally
         {
@@ -158,7 +238,7 @@ public static class ServicioRespaldo
         }
     }
 
-    /// <summary>SHA-256 leyendo directo del dispositivo, para comprobar lo que de verdad quedó en la USB.</summary>
+    /// <summary>SHA-256 leyendo directo del dispositivo, para comprobar lo que de verdad quedó guardado.</summary>
     private static unsafe byte[] HuellaDelDispositivo(string ruta)
     {
         const int tamano = 1024 * 1024;
@@ -186,7 +266,7 @@ public static class ServicioRespaldo
         }
     }
 
-    /// <summary>Quita un archivo que creó este mismo respaldo (temporal o copia a medias), nunca uno anterior.</summary>
+    /// <summary>Quita un archivo hecho por el sistema: temporal, copia a medias o copia local vieja.</summary>
     private static void BorrarPropio(string ruta)
     {
         try
@@ -195,7 +275,7 @@ public static class ServicioRespaldo
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            Registro.Error("Respaldo: quitar el archivo temporal " + ruta, ex);
+            Registro.Error("Respaldo: quitar el archivo " + ruta, ex);
         }
     }
 }

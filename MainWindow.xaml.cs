@@ -124,7 +124,7 @@ public partial class MainWindow : Window
         // Evita cerrar el sistema por accidente en pleno servicio
         var respuesta = MessageBox.Show(this, "¿Salir del sistema?", "La Casa de Papá",
             MessageBoxButton.YesNo, MessageBoxImage.Question);
-        if (respuesta != MessageBoxResult.Yes || !PantallaPermiteSalir() || !RespaldoPermiteSalir()) e.Cancel = true;
+        if (respuesta != MessageBoxResult.Yes || !PantallaPermiteSalir() || !RespaldoWindow.PermiteSalir(this, _datos.Respaldos, _respaldo)) e.Cancel = true;
     }
 
     // ---------- Respaldo a USB ----------
@@ -134,15 +134,8 @@ public partial class MainWindow : Window
 
     private async void BtnRespaldo_Click(object sender, RoutedEventArgs e)
     {
-        AbrirRespaldo();
+        RespaldoWindow.Abrir(this, _datos.Respaldos);
         await CargarRespaldoAsync();
-    }
-
-    private bool AbrirRespaldo()
-    {
-        var ventana = new RespaldoWindow(_datos.Respaldos) { Owner = this };
-        ventana.ShowDialog();
-        return ventana.RespaldoHecho;
     }
 
     private async Task CargarRespaldoAsync()
@@ -170,22 +163,6 @@ public partial class MainWindow : Window
             ? "No se pudo consultar el último respaldo"
             : RespaldoWindow.TextoUltimo(_respaldo.Ultimo) + (vencido ? " · Hace falta respaldar" : "");
         txtEstado.Foreground = (Brush)FindResource(vencido || _respaldo is null ? "BrushPeligro" : "BrushTextoSuave");
-    }
-
-    /// <summary>Al salir con el respaldo vencido se ofrece hacerlo. Si no se completa, la ventana sigue abierta.</summary>
-    private bool RespaldoPermiteSalir()
-    {
-        if (_respaldo?.EstaVencido(DateTime.Now) != true) return true;
-
-        var respuesta = MessageBox.Show(this,
-            RespaldoWindow.TextoUltimo(_respaldo.Ultimo) + ".\n\n¿Hacer el respaldo a USB antes de salir?",
-            "La Casa de Papá", MessageBoxButton.YesNoCancel, MessageBoxImage.Warning);
-        return respuesta switch
-        {
-            MessageBoxResult.Yes => AbrirRespaldo(),
-            MessageBoxResult.No => true,
-            _ => false
-        };
     }
 
     // ---------- Barra inferior ----------
