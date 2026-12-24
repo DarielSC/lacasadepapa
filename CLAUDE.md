@@ -185,8 +185,8 @@ Los colores viven en `Recursos/Colores.xaml` y los estilos (BotonNavegacion, Bot
 - **Hecho y probado a mano:** cobro por cuenta (efectivo con cambio, Clip, transferencia, mixto y propina). Requiere la base en versión 2 (`Sql/04_metodo_transferencia.sql`).
 - **Mover y cancelar consumos** ya están en master.
 - **Hecho y probado a mano:** resumen del día (ya en master).
-- **Hecho, falta probar a mano:** quitar cuenta vacía y agrupar consumos iguales al mostrarlos (rama `fase1-mesas-mejoras`).
-- **Siguiente:** probar quitar cuenta y agrupar → respaldo a USB con verificación.
+- **Hecho y probado a mano:** quitar cuenta vacía y agrupar consumos iguales al mostrarlos (ya en master).
+- **Siguiente:** respaldo a USB con verificación.
 - **Cosmético pendiente:** estilizar el ComboBox del login, agrandar el texto de introducción, el panel derecho de Usuarios requiere scroll. En el cobro: confirmación más grande y con los colores del sistema (hoy es un `MessageBox`), y quitar el "Recibir en efectivo" repetido (sale bajo el renglón Efectivo y bajo "Pagó con").
 - Por verificar: que el cajero solo vea Mesas, que la bitácora registre, y el prefijo `pbkdf2$` de los PIN.
 
