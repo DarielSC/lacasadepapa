@@ -1,0 +1,220 @@
+INSTALAR EL SISTEMA EN LA COMPUTADORA DEL NEGOCIO
+La Casa de Papá
+=================================================
+
+Sigue los pasos en orden y marca cada uno al terminar.
+Hazlo con calma y con internet, no en horas de servicio.
+Después de instalado, el sistema funciona sin internet.
+
+LO QUE NECESITAS
+----------------
+[ ] La carpeta "LaCasaDePapa" con el sistema (en una USB).
+[ ] El instalador de MySQL para Windows, versión 8.0
+    (dev.mysql.com, "MySQL Installer"). Es la versión con la que se probó.
+[ ] El instalador de AnyDesk (anydesk.com).
+[ ] Un respaldo del sistema hecho con el botón "Respaldo" en la computadora
+    donde se capturaron los productos: un archivo que se llama
+    lacasadepapa_FECHA_HORA.sql
+[ ] El lector de código de barras y su receptor USB.
+[ ] Papel y pluma para las contraseñas.
+
+Vas a crear DOS contraseñas distintas:
+    - La de "root": manda en toda la base de datos. Solo para soporte.
+    - La del sistema: la usa La Casa de Papá para trabajar.
+Que tengan 12 caracteres o más. Escríbelas en papel y guárdalas en un lugar
+seguro. No las dejes en un archivo ni pegadas a la computadora.
+
+
+PASO 1. INSTALA MYSQL
+---------------------
+1. Abre el instalador y elige instalar "MySQL Server" y "MySQL Workbench".
+2. Cuando pregunte la configuración:
+     - Tipo: Development Computer.
+     - Puerto: 3306 (el que ya trae).
+     - QUITA la marca de "Open Windows Firewall ports": nadie más debe
+       entrar desde otra computadora.
+     - Contraseña de root: escribe la que anotaste.
+     - "Configure MySQL Server as a Windows Service": marcado.
+     - Nombre del servicio: MySQL80.
+     - "Start the MySQL Server at System Startup": MARCADO. Así arranca
+       solo al prender la computadora.
+3. Termina la instalación y reinicia la computadora.
+4. Abre MySQL Workbench y entra a "Local instance" con la contraseña de root.
+   Si entra, MySQL ya arranca solo.
+
+
+PASO 2. COPIA EL SISTEMA
+------------------------
+1. En el disco C: crea la carpeta  C:\LaCasaDePapa
+2. Copia ahí la carpeta de la USB y ponle de nombre "Sistema". Debe quedar:
+       C:\LaCasaDePapa\Sistema\lacasadepapa.exe
+   No la pongas en "Archivos de programa": ahí no podría guardar sus avisos.
+3. No hace falta instalar nada más: el sistema ya trae lo que necesita.
+
+Los archivos que se piden más adelante (05_usuario_app.sql y otros) están en
+       C:\LaCasaDePapa\Sistema\Sql
+
+
+PASO 3. PREPARA LA INFORMACIÓN
+------------------------------
+Hay dos formas. Usa SOLO UNA.
+
+En las dos, "ejecutar un archivo" quiere decir: en Workbench, menú
+File > Open SQL Script, elige el archivo y haz clic en el primer botón del
+rayo, sin tener nada seleccionado. Si sale un renglón rojo abajo, detente y
+llama a soporte.
+
+
+FORMA A (RECOMENDADA): con un respaldo
+Trae los productos, precios, costos y usuarios que ya se capturaron.
+
+1. En la hoja en blanco de Workbench copia esta línea y haz clic en el rayo:
+
+CREATE DATABASE lacasadepapa CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+   Si dice que ya existe ("database exists"), DETENTE y llama a soporte:
+   esa computadora ya tiene información.
+2. Menú Server > Data Import. Marca "Import from Self-Contained File" y elige
+   el archivo del respaldo.
+3. En "Default Target Schema" elige lacasadepapa.
+   (Si no aparece, cierra y vuelve a abrir Workbench.)
+4. Haz clic en "Start Import" y espera a que termine sin errores.
+5. Borra las ventas de prueba:
+     - Abre limpiar_operacion.sql
+     - Busca la línea  SET @confirmo = 'NO';  y cambia NO por SI.
+     - Ejecútalo. Debe decir "Listo: la operación de prueba se borró".
+     - Ciérralo SIN guardar los cambios.
+   ¡CUIDADO! Esto borra mesas, cuentas y ventas para siempre. Se hace una
+   sola vez, antes de la primera venta real. Nunca después.
+6. Sigue con el PASO 4.
+
+
+FORMA B: empezar desde cero
+Los productos quedan con costo $0 y solo los del menú original.
+
+1. Ejecuta 01_esquema_lacasadepapa.sql
+2. Haz los pasos 4 y 5 de esta guía.
+3. Abre el sistema. Te pedirá crear al dueño: escribe su nombre y su PIN.
+   Cierra el sistema.
+4. Ejecuta 03_menu_real.sql (si lo ejecutas antes de crear al dueño, se
+   detiene y no hace nada).
+5. Abre el sistema, revisa los productos y captura los costos.
+
+
+PASO 4. CREA EL USUARIO DEL SISTEMA
+-----------------------------------
+1. Abre 05_usuario_app.sql
+2. Busca la línea  SET @contrasena = 'CAMBIAR_AQUI';  y cambia CAMBIAR_AQUI
+   por la contraseña del sistema (la segunda que anotaste). Deja las comillas.
+   Usa solo letras sin acento, números, punto, guion y guion bajo.
+3. Ejecútalo. Abajo deben salir dos renglones que empiezan con GRANT.
+4. Ciérralo SIN guardar los cambios, para que la contraseña no se quede ahí.
+
+
+PASO 5. DILE AL SISTEMA CÓMO ENTRAR
+-----------------------------------
+1. En C:\LaCasaDePapa\Sistema copia el archivo appsettings.ejemplo.json
+   y a la copia ponle de nombre:  appsettings.json
+   (Si Windows no muestra ".json", en el Explorador activa
+   Ver > Mostrar > Extensiones de nombre de archivo.)
+2. Ábrelo con el Bloc de notas.
+3. Cambia CAMBIAR_AQUI por la contraseña del sistema. No cambies nada más.
+   Nunca pongas aquí la contraseña de root.
+4. Guarda y cierra.
+
+
+PASO 6. ACCESO DIRECTO
+----------------------
+1. Clic derecho en lacasadepapa.exe > Mostrar más opciones >
+   Enviar a > Escritorio (crear acceso directo).
+2. Cámbiale el nombre a "La Casa de Papá".
+3. Ábrelo. Si Windows muestra un aviso azul de protección, haz clic en
+   "Más información" y luego en "Ejecutar de todas formas".
+4. Entra con tu PIN.
+
+
+PASO 7. REVISA LA PANTALLA
+--------------------------
+Clic derecho en el escritorio > Configuración de pantalla > Escala:
+     - Si la resolución es 1366 x 768:    escala 100%.
+     - Si la resolución es 1920 x 1080:   escala 100%, 125% o 150%.
+Abre el sistema y revisa que se vean completos los botones "Respaldo" y
+"Cerrar sesión" arriba a la derecha.
+
+En Configuración > Sistema > Energía, elige que la computadora no se suspenda
+mientras está conectada a la corriente.
+
+
+PASO 8. PRUEBA EL ESCÁNER
+-------------------------
+1. Conecta el receptor USB y prende el lector.
+2. Abre el Bloc de notas y escanea un producto: debe escribirse el número y
+   bajar de renglón. Si no baja, el lector no está mandando "Enter": revisa
+   su manual.
+3. En el sistema, el dueño abre Productos, elige un producto y escanea en el
+   campo del código. Guarda.
+4. En Mesas abre una mesa de prueba, haz clic en "Capturar" y escanea el
+   mismo producto: debe agregarse a la comanda.
+5. Si a veces no lo reconoce, avisa a soporte: se ajusta "UmbralMs" en
+   appsettings.json con los tiempos que guarda la carpeta Logs.
+6. Descarta la comanda y cierra la mesa vacía.
+
+
+PASO 9. INSTALA ANYDESK
+-----------------------
+1. Instálalo (no solo abrirlo) y elige que inicie con Windows.
+2. Anota el número de AnyDesk y dáselo a soporte.
+3. Si pones contraseña para entrar sin que nadie acepte, que sea larga y
+   distinta de las demás. Solo la debe tener soporte.
+AnyDesk necesita internet. Nunca aceptes una conexión que no esperabas.
+
+
+PASO 10. ÚLTIMA REVISIÓN
+------------------------
+[ ] Reinicia la computadora y abre el sistema: entra sin hacer nada más.
+[ ] El cajero entra con su PIN y solo ve la pestaña Mesas.
+[ ] El dueño ve Productos, Resumen del día y Usuarios.
+[ ] Si algún usuario era de prueba, el dueño lo desactiva en Usuarios.
+[ ] Los precios y costos están bien.
+[ ] Haz un respaldo a USB con el botón "Respaldo".
+[ ] Desconecta el internet y revisa que el sistema siga funcionando.
+[ ] Imprime esta guía y RESTAURAR_RESPALDO.txt (está en la carpeta Sql).
+
+
+SI EL SISTEMA DICE QUE NO HAY CONEXIÓN (MYSQL NO ARRANCA)
+=========================================================
+No es por el internet. MySQL es el programa que guarda la información, y está
+en esta misma computadora.
+
+Mientras lo arreglas, ANOTA TODO EN PAPEL: mesa, cuenta, productos y cobros.
+
+1. Espera un minuto y haz clic en "Reintentar". Al prender la computadora,
+   MySQL puede tardar un poco.
+2. Reinicia la computadora y vuelve a abrir el sistema.
+3. Si sigue igual, arráncalo a mano:
+     - Presiona la tecla Windows, escribe  servicios  y abre "Servicios".
+     - Busca MySQL80 en la lista.
+     - Clic derecho > Iniciar.
+     - Debe decir "En ejecución". Haz clic en "Reintentar" en el sistema.
+4. Si arrancó, revisa que no vuelva a pasar: clic derecho en MySQL80 >
+   Propiedades > Tipo de inicio: Automático.
+5. Si no arranca, toma una foto del mensaje y llama a soporte.
+
+LO QUE NO DEBES HACER:
+     - No desinstales ni reinstales MySQL.
+     - No borres nada de C:\ProgramData\MySQL: ahí está la información.
+     - No restaures un respaldo sin hablar antes con soporte.
+
+Para soporte: el motivo está en el archivo que termina en .err, en
+C:\ProgramData\MySQL\MySQL Server 8.0\Data
+y los errores del sistema en C:\LaCasaDePapa\Sistema\Logs
+
+
+CUANDO HAYA UNA VERSIÓN NUEVA DEL SISTEMA
+=========================================
+1. Haz un respaldo a USB y cierra el sistema.
+2. Cambia el nombre de C:\LaCasaDePapa\Sistema a "Sistema_anterior".
+3. Copia la carpeta nueva con el nombre "Sistema".
+4. Copia tu appsettings.json de "Sistema_anterior" a "Sistema".
+5. Si la versión trae un archivo .sql nuevo, soporte te dirá cuándo usarlo.
+6. Abre el sistema y revisa que todo esté bien.

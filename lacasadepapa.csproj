@@ -32,7 +32,17 @@
   <ItemGroup>
     <None Update="appsettings.json">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <!-- El de desarrollo (con root) nunca sale en la publicación -->
+      <CopyToPublishDirectory>Never</CopyToPublishDirectory>
     </None>
+  </ItemGroup>
+
+  <!-- Lo que acompaña a la aplicación publicada -->
+  <ItemGroup>
+    <None Update="appsettings.ejemplo.json" CopyToPublishDirectory="PreserveNewest" />
+    <None Update="INSTALACION.txt" CopyToPublishDirectory="PreserveNewest" />
+    <None Update="Sql\RESTAURAR_RESPALDO.txt;Sql\01_esquema_lacasadepapa.sql;Sql\03_menu_real.sql;Sql\05_usuario_app.sql;Sql\limpiar_operacion.sql"
+          CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>
