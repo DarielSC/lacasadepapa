@@ -9,8 +9,12 @@ Después de instalado, el sistema funciona sin internet.
 LO QUE NECESITAS
 ----------------
 [ ] La carpeta "LaCasaDePapa" con el sistema (en una USB).
-[ ] El instalador de MySQL para Windows, versión 8.0
-    (dev.mysql.com, "MySQL Installer"). Es la versión con la que se probó.
+[ ] De dev.mysql.com/downloads, estos dos instaladores (archivos .msi):
+      - MySQL Community Server, versión 8.4 LTS, Windows 64 bits.
+        El sistema se probó con la 8.4.13. Sirve otra que empiece con 8.4.
+        No uses 8.0 (ya no recibe correcciones) ni 9.x (no se ha probado).
+      - MySQL Workbench.
+[ ] "Visual C++ Redistributable" x64, de microsoft.com. MySQL lo necesita.
 [ ] El instalador de AnyDesk (anydesk.com).
 [ ] Un respaldo del sistema hecho con el botón "Respaldo" en la computadora
     donde se capturaron los productos: un archivo que se llama
@@ -27,20 +31,25 @@ seguro. No las dejes en un archivo ni pegadas a la computadora.
 
 PASO 1. INSTALA MYSQL
 ---------------------
-1. Abre el instalador y elige instalar "MySQL Server" y "MySQL Workbench".
-2. Cuando pregunte la configuración:
+1. Instala, en este orden: Visual C++ Redistributable, MySQL Server
+   (instalación "Typical") y MySQL Workbench.
+   Si Visual C++ dice que ya está instalado, sigue adelante.
+2. Al terminar MySQL Server se abre "MySQL Configurator". Si no se abre,
+   búscalo en el menú Inicio. Cuando pregunte la configuración:
      - Tipo: Development Computer.
      - Puerto: 3306 (el que ya trae).
      - QUITA la marca de "Open Windows Firewall ports": nadie más debe
        entrar desde otra computadora.
      - Contraseña de root: escribe la que anotaste.
      - "Configure MySQL Server as a Windows Service": marcado.
-     - Nombre del servicio: MySQL80.
+     - Nombre del servicio: MySQL84.
      - "Start the MySQL Server at System Startup": MARCADO. Así arranca
        solo al prender la computadora.
 3. Termina la instalación y reinicia la computadora.
 4. Abre MySQL Workbench y entra a "Local instance" con la contraseña de root.
    Si entra, MySQL ya arranca solo.
+   Si Workbench avisa que la versión del servidor no está probada con él,
+   haz clic en "Continue Anyway".
 
 
 PASO 2. COPIA EL SISTEMA
@@ -193,10 +202,10 @@ Mientras lo arreglas, ANOTA TODO EN PAPEL: mesa, cuenta, productos y cobros.
 2. Reinicia la computadora y vuelve a abrir el sistema.
 3. Si sigue igual, arráncalo a mano:
      - Presiona la tecla Windows, escribe  servicios  y abre "Servicios".
-     - Busca MySQL80 en la lista.
+     - Busca MySQL84 en la lista.
      - Clic derecho > Iniciar.
      - Debe decir "En ejecución". Haz clic en "Reintentar" en el sistema.
-4. Si arrancó, revisa que no vuelva a pasar: clic derecho en MySQL80 >
+4. Si arrancó, revisa que no vuelva a pasar: clic derecho en MySQL84 >
    Propiedades > Tipo de inicio: Automático.
 5. Si no arranca, toma una foto del mensaje y llama a soporte.
 
@@ -206,7 +215,7 @@ LO QUE NO DEBES HACER:
      - No restaures un respaldo sin hablar antes con soporte.
 
 Para soporte: el motivo está en el archivo que termina en .err, en
-C:\ProgramData\MySQL\MySQL Server 8.0\Data
+C:\ProgramData\MySQL\MySQL Server 8.4\Data
 y los errores del sistema en C:\LaCasaDePapa\Sistema\Logs
 
 

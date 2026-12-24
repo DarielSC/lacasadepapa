@@ -21,6 +21,7 @@ Desarrollador: Dariel. Idioma de trabajo: **español** (código de dominio, mens
 ## Stack
 - C#, WPF, `net10.0-windows` (SDK 11.0.101 instalado), Visual Studio 2026.
 - MySQL local (MySQL Workbench en la misma laptop), **Dapper** + **MySqlConnector**.
+- **Versión de MySQL:** producción usa **8.4 LTS**, probada con **8.4.13** el 2026-12-23. La máquina de Dariel sigue en 8.0.46, también probada. 9.x no se ha probado.
 - Cadena de conexión en `appsettings.json` (Copiar en el directorio de salida: "Copiar si es posterior").
 
 ## Estructura
@@ -200,6 +201,9 @@ Los colores viven en `Recursos/Colores.xaml` y los estilos (BotonNavegacion, Bot
 - La ventana mide mínimo 1100×600: en 1366×768 la escala de Windows debe ser 100%.
 - Para probar scripts sin tocar la base real: un `mysqld` temporal en otro puerto con su propia carpeta de datos, donde la base también se llama `lacasadepapa`.
 
+- Probado en 8.4.13 (dos instancias temporales): scripts 01, 03, 05 y `limpiar_operacion`, respaldo con el `mysqldump` 8.4 y su restauración, y 21 operaciones con el usuario limitado, tanto restaurando un respaldo hecho en 8.0 como desde cero. Restaurar en 8.0 un respaldo hecho en 8.4 **no** se ha probado.
+- En 8.4 el servicio se llama `MySQL84` y ya no hay instalador único: servidor y Workbench van por separado.
+
 ## Estado actual
 - **Hecho y probado en la máquina de Dariel:** login (incluye creación del primer dueño y bloqueo por intentos), marco principal con pestañas, pantalla de Usuarios (crear cajero, cambiar PIN, activar/desactivar). El aviso "No puedes desactivarte a ti mismo" ya sale antes del diálogo de confirmación. Pantalla de Productos y `ContenedorDatos`. Pantalla de Mesas paso 1 (MVVM: `ViewModels/MesasViewModel`, `Datos/DatoMesa` y `DatoCuenta`): lista de mesas abiertas, abrir mesa con primera cuenta, agregar cuentas, cerrar mesa.
 - **Script de pruebas** `Sql/pruebas_mesas.sql` creado para probar a mano el cierre de mesas antes de que existan captura, cancelación y cobro.
@@ -211,7 +215,7 @@ Los colores viven en `Recursos/Colores.xaml` y los estilos (BotonNavegacion, Bot
 - **Hecho y probado a mano:** resumen del día (ya en master).
 - **Hecho y probado a mano:** quitar cuenta vacía y agrupar consumos iguales al mostrarlos (ya en master).
 - **Hecho, falta probar con una USB real:** respaldo a USB con verificación (rama `fase1-respaldo`).
-- **Hecho y probado en un MySQL temporal:** usuario limitado, limpieza y publicación (rama `fase1-produccion`, sale de `fase1-respaldo`). Falta instalar en la laptop del negocio siguiendo `INSTALACION.txt`.
+- **Hecho y probado en MySQL temporales (8.0.46 y 8.4.13):** usuario limitado, limpieza y publicación (rama `fase1-produccion`, sale de `fase1-respaldo`). Falta instalar en la laptop del negocio siguiendo `INSTALACION.txt`.
 - **Siguiente:** probar el respaldo con USB → unir `fase1-respaldo` y `fase1-produccion` a master → instalar → pendientes cosméticos y por verificar de la Fase 1.
 - **Cosmético pendiente:** estilizar el ComboBox del login, agrandar el texto de introducción, el panel derecho de Usuarios requiere scroll. En el cobro: confirmación más grande y con los colores del sistema (hoy es un `MessageBox`), y quitar el "Recibir en efectivo" repetido (sale bajo el renglón Efectivo y bajo "Pagó con").
 - Por verificar: que el cajero solo vea Mesas, que la bitácora registre, y el prefijo `pbkdf2$` de los PIN.
