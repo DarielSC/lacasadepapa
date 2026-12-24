@@ -271,10 +271,5 @@ VALUES (1, 'Esquema inicial Fase 1'),
        (2, 'Pagos por transferencia y un solo pago por método en cada cuenta');
 
 -- ---------------------------------------------------------------------
--- Usuario de la aplicación (NO es root). Sin DELETE: nada se borra.
--- Quita los comentarios y cambia la contraseña antes de ejecutarlo.
--- Usa EXECUTE solo cuando existan los procedimientos almacenados.
+-- Usuario de la aplicación (NO es root): se crea con 05_usuario_app.sql.
 -- ---------------------------------------------------------------------
--- CREATE USER 'lacasadepapa_app'@'localhost' IDENTIFIED BY 'CAMBIAR_ESTA_CONTRASENA';
--- GRANT SELECT, INSERT, UPDATE, EXECUTE ON lacasadepapa.* TO 'lacasadepapa_app'@'localhost';
--- FLUSH PRIVILEGES;

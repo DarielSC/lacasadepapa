@@ -107,8 +107,9 @@ Haz este paso con soporte, si es posible.
 
 (Para soporte: si el sistema usa el usuario lacasadepapa_app, hay que darle
 permisos sobre la base recuperada. En una computadora nueva también hay que
-instalar MySQL y el sistema, y crear ese usuario. Ver el final de
-01_esquema_lacasadepapa.sql.)
+instalar MySQL y el sistema (ver INSTALACION.txt) y crear ese usuario con
+05_usuario_app.sql. Para darle permisos, como root:
+GRANT SELECT, INSERT, UPDATE ON lacasadepapa_recuperada.* TO 'lacasadepapa_app'@'localhost'; )
 
 
 PASO 8. ABRE EL SISTEMA Y COMPRUEBA
