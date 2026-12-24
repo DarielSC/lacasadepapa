@@ -27,7 +27,7 @@ Desarrollador: Dariel. Idioma de trabajo: **español** (código de dominio, mens
 ```
 Modelos/       clases de datos (Usuario, Producto, ...)
 Datos/         clases Dato* (DatoUsuario, DatoProducto...), DatabaseHelper, ContenedorDatos
-Logica/        reglas de negocio
+Logica/        reglas de negocio (ServicioRespaldo)
 Vistas/        Windows y UserControls (LoginWindow, VistaUsuarios, VistaProductos, VistaResumen...)
 ViewModels/    solo para pantallas complejas
 Utilidades/    HashPin, SesionUsuario, ReglaNegocioException, Registro
@@ -145,8 +145,18 @@ Esquema en `Sql/01_esquema_lacasadepapa.sql` (leerlo antes de tocar datos). Tabl
 - Cancelaciones por `cancelado_en`. Quién lo pidió sale de la bitácora `cancelar_consumo`; quién autorizó, de `cancelado_por`.
 - "Pendiente ahora" (mesas abiertas y cuentas sin cobrar) solo aparece en el día actual.
 
+## Respaldo a USB
+- Botón "Respaldo" en la barra superior (cajero y dueño) → `RespaldoWindow` (simple, code-behind). El historial solo lo ve el dueño. La barra inferior muestra el último respaldo, en terracota si pasó de `respaldo_alerta_horas`.
+- Al **salir del sistema** con el respaldo vencido se ofrece hacerlo: Sí (si no se completa, no sale), No (sale) o Cancelar. "Cerrar sesión" no pregunta.
+- `Logica/ServicioRespaldo`: `mysqldump` (se ubica con `@@basedir`) a un temporal → revisa la marca final y que estén todas las tablas → copia a la USB como `.parcial` → compara SHA-256 leyendo del dispositivo, sin caché → le pone su nombre `.sql`. El temporal siempre se borra.
+- Se verifica el **archivo**, no se prueba restaurarlo.
+- En la USB (`Respaldos La Casa de Papá/lacasadepapa_AAAA-MM-DD_HHmmss.sql`) **nunca se borran respaldos anteriores**; avisa si queda poco espacio.
+- Solo memorias extraíbles: los discos externos aparecen como fijos y no se listan. Con varias memorias se elige a mano.
+- El `.sql` **no va cifrado** y no trae `CREATE DATABASE`: se restaura sobre una base vacía. Si se agregan procedimientos almacenados, añadir `--routines` y sus permisos.
+- Bitácora (entidad `respaldos`): `respaldo_usb` (de aquí sale el último respaldo) y `respaldo_fallido`.
+
 ## Roles (Fase 1)
-- **Cajero:** abre mesas y cuentas, captura comandas, mueve consumos, cobra. Solo ve la pestaña Mesas.
+- **Cajero:** abre mesas y cuentas, captura comandas, mueve consumos, cobra. Solo ve la pestaña Mesas. También puede hacer el respaldo a USB.
 - **Dueño:** todo lo anterior + cancelar (siempre con el PIN del dueño, aunque lo pida el cajero) + productos y precios + usuarios + reportes/resumen + revisar respaldos.
 
 ## Paleta (del sticker "La Casa de Papá")
@@ -186,7 +196,8 @@ Los colores viven en `Recursos/Colores.xaml` y los estilos (BotonNavegacion, Bot
 - **Mover y cancelar consumos** ya están en master.
 - **Hecho y probado a mano:** resumen del día (ya en master).
 - **Hecho y probado a mano:** quitar cuenta vacía y agrupar consumos iguales al mostrarlos (ya en master).
-- **Siguiente:** respaldo a USB con verificación.
+- **Hecho, falta probar con una USB real:** respaldo a USB con verificación (rama `fase1-respaldo`).
+- **Siguiente:** probar el respaldo y una restauración → pendientes cosméticos y por verificar de la Fase 1.
 - **Cosmético pendiente:** estilizar el ComboBox del login, agrandar el texto de introducción, el panel derecho de Usuarios requiere scroll. En el cobro: confirmación más grande y con los colores del sistema (hoy es un `MessageBox`), y quitar el "Recibir en efectivo" repetido (sale bajo el renglón Efectivo y bajo "Pagó con").
 - Por verificar: que el cajero solo vea Mesas, que la bitácora registre, y el prefijo `pbkdf2$` de los PIN.
 

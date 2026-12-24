@@ -16,6 +16,7 @@ public sealed class ContenedorDatos
         Consumos = new DatoConsumo(db);
         Pagos = new DatoPago(db);
         Resumen = new DatoResumen(db);
+        Respaldos = new DatoRespaldo(db);
     }
 
     public DatoUsuario Usuarios { get; }
@@ -25,4 +26,5 @@ public sealed class ContenedorDatos
     public DatoConsumo Consumos { get; }
     public DatoPago Pagos { get; }
     public DatoResumen Resumen { get; }
+    public DatoRespaldo Respaldos { get; }
 }

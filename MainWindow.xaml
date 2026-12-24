@@ -43,7 +43,9 @@
                         <TextBlock x:Name="txtRol" FontSize="13" FontWeight="Bold"
                                    Foreground="{StaticResource BrushAccion}"/>
                     </Border>
-                    <Button x:Name="btnCerrarSesion" Content="Cerrar sesión" Margin="20,0,0,0"
+                    <Button x:Name="btnRespaldo" Content="Respaldo" Margin="20,0,0,0"
+                            Style="{StaticResource BotonBarra}" Click="BtnRespaldo_Click"/>
+                    <Button x:Name="btnCerrarSesion" Content="Cerrar sesión" Margin="10,0,0,0"
                             Style="{StaticResource BotonBarra}" Click="BtnCerrarSesion_Click"/>
                 </StackPanel>
             </Grid>
@@ -62,7 +64,7 @@
         <Border Grid.Row="2" Background="{StaticResource BrushTarjeta}" BorderBrush="{StaticResource BrushBorde}"
                 BorderThickness="0,2,0,0" Padding="20,6">
             <Grid>
-                <TextBlock x:Name="txtEstado" Text="Listo" FontSize="14" Foreground="{StaticResource BrushTextoSuave}"/>
+                <TextBlock x:Name="txtEstado" FontSize="14" Foreground="{StaticResource BrushTextoSuave}"/>
                 <TextBlock x:Name="txtReloj" FontSize="14" FontWeight="SemiBold" HorizontalAlignment="Right"
                            Foreground="{StaticResource BrushTexto}"/>
             </Grid>
