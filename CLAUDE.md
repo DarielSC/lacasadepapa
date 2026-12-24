@@ -32,7 +32,9 @@ Vistas/        Windows y UserControls (LoginWindow, VistaUsuarios, VistaProducto
 ViewModels/    solo para pantallas complejas
 Utilidades/    HashPin, SesionUsuario, ReglaNegocioException, Registro
 Recursos/      Colores.xaml, Estilos.xaml, logo.png, logo.ico
-Sql/           01_esquema_lacasadepapa.sql, 02_datos_ejemplo_lacasadepapa.sql, 03_menu_real.sql, 04_metodo_transferencia.sql, pruebas_mesas.sql, pruebas_resumen.sql, RESTAURAR_RESPALDO.txt
+Sql/           01_esquema_lacasadepapa.sql, 02_datos_ejemplo_lacasadepapa.sql, 03_menu_real.sql, 04_metodo_transferencia.sql, 05_usuario_app.sql, limpiar_operacion.sql, pruebas_mesas.sql, pruebas_resumen.sql, RESTAURAR_RESPALDO.txt
+Properties/PublishProfiles/Produccion.pubxml   publicación para la laptop del negocio
+INSTALACION.txt   guía de instalación en lenguaje sencillo
 ```
 - Piezas compartidas que ya existen (reutilizarlas, no duplicarlas):
   - `ViewModels/BaseViewModel` (INotifyPropertyChanged), `ComandoRelay`, `ComandoAsync`.
@@ -58,13 +60,15 @@ Esquema en `Sql/01_esquema_lacasadepapa.sql` (leerlo antes de tocar datos). Tabl
 - `02_datos_ejemplo_lacasadepapa.sql` son datos **de ejemplo**, no reales.
 - `03_menu_real.sql` carga el menú real (30 productos). Corre una sola vez: se detiene si ya hay un `carga_menu` en la bitácora. Desactiva los productos "(ejemplo)" y las categorías sin productos activos.
 - `04_metodo_transferencia.sql` sube una base de la versión 1 a la 2 (pagos por transferencia, un pago por método en cada cuenta). `01_esquema` ya crea la versión 2. Todo cambio de esquema: script numerado nuevo + `version_esquema` + `01` al día.
+- `05_usuario_app.sql` crea (o repone) el usuario limitado; se niega si la contraseña sigue en `CAMBIAR_AQUI`. **No guardar el script con la contraseña escrita.**
+- `limpiar_operacion.sql` borra la operación de prueba **una sola vez**, antes de la primera venta real. Pide `@confirmo = 'SI'` y se niega si la bitácora ya tiene `limpiar_operacion`: no quitar esa barrera.
 - Categorías inactivas: no salen en el ComboBox de Productos; al guardar un producto con el nombre de una inactiva, se reactiva en vez de crear otra.
 - Claves de `configuracion`: nombre_negocio, hora_corte_dia=23:00, pin_max_intentos=5, pin_bloqueo_minutos=1, respaldo_alerta_horas=24, moneda.
 - El esquema usa CHECKs y un índice único generado (una sola mesa abierta con el mismo nombre; el nombre se puede reutilizar tras cerrarla). No debilitarlos: la app no es la única barrera.
 
 ## Convenciones del negocio
 - **Dinero:** `DECIMAL(10,2)` en BD y `decimal` en C#. Nunca `double`. **Cantidades enteras.**
-- **Nada se borra.** Se usan estados: usuarios/productos activo/inactivo, consumos activo/cancelado, cuentas abierta/cerrada/cancelada, mesas **solo** abierta/cerrada (lo dice el esquema, que manda: "cancelada" aplica a cuentas y consumos, no a mesas). Cancelar exige **motivo**.
+- **Nada se borra** (única excepción: `Sql/limpiar_operacion.sql`, antes de producción). Se usan estados: usuarios/productos activo/inactivo, consumos activo/cancelado, cuentas abierta/cerrada/cancelada, mesas **solo** abierta/cerrada (lo dice el esquema, que manda: "cancelada" aplica a cuentas y consumos, no a mesas). Cancelar exige **motivo**.
 - Los **consumos copian precio y costo** del producto al capturarse; cambiar el precio después no altera cuentas pasadas.
 - **Propina libre** (monto que decida el cliente), con método de propina; se permite pago mixto (efectivo, tarjeta Clip y transferencia). Ver "Cobro".
 - **PIN:** hash PBKDF2-SHA256 con sal, formato `pbkdf2$120000$sal$hash`. Bloqueo tras 5 intentos fallidos por 1 minuto (valores en `configuracion`).
@@ -188,6 +192,14 @@ Los colores viven en `Recursos/Colores.xaml` y los estilos (BotonNavegacion, Bot
 - **Fase 2:** inventario (entradas con escáner), dividir producto, corte formal, alertas de stock.
 - **Fase 3:** pedidos desde el celular, en sitio web visible solo en la red local, que se ven en la app WPF. Sin decidir aún si lo usan clientes o meseros.
 
+## Producción
+- Publicar: `dotnet publish -p:PublishProfile=Produccion` → `bin\Produccion\LaCasaDePapa` (Release, win-x64, self-contained: no necesita .NET instalado; unos 145 MB). Sin recorte de código: WPF no lo admite.
+- La publicación lleva `appsettings.ejemplo.json`, `INSTALACION.txt` y, en `Sql/`, los scripts 01, 03, 05, `limpiar_operacion` y `RESTAURAR_RESPALDO.txt`. **Nunca** el `appsettings.json` de desarrollo (`CopyToPublishDirectory=Never`).
+- En la laptop va en `C:\LaCasaDePapa\Sistema` (no en Archivos de programa: escribe en `Logs/`).
+- Datos iniciales: restaurar un respaldo de la base de Dariel → `limpiar_operacion` → `05` (conserva costos y productos agregados a mano). Alternativa desde cero: `01` → `05` → crear al dueño en la app → `03` (el 03 exige un dueño activo).
+- La ventana mide mínimo 1100×600: en 1366×768 la escala de Windows debe ser 100%.
+- Para probar scripts sin tocar la base real: un `mysqld` temporal en otro puerto con su propia carpeta de datos, donde la base también se llama `lacasadepapa`.
+
 ## Estado actual
 - **Hecho y probado en la máquina de Dariel:** login (incluye creación del primer dueño y bloqueo por intentos), marco principal con pestañas, pantalla de Usuarios (crear cajero, cambiar PIN, activar/desactivar). El aviso "No puedes desactivarte a ti mismo" ya sale antes del diálogo de confirmación. Pantalla de Productos y `ContenedorDatos`. Pantalla de Mesas paso 1 (MVVM: `ViewModels/MesasViewModel`, `Datos/DatoMesa` y `DatoCuenta`): lista de mesas abiertas, abrir mesa con primera cuenta, agregar cuentas, cerrar mesa.
 - **Script de pruebas** `Sql/pruebas_mesas.sql` creado para probar a mano el cierre de mesas antes de que existan captura, cancelación y cobro.
@@ -199,7 +211,8 @@ Los colores viven en `Recursos/Colores.xaml` y los estilos (BotonNavegacion, Bot
 - **Hecho y probado a mano:** resumen del día (ya en master).
 - **Hecho y probado a mano:** quitar cuenta vacía y agrupar consumos iguales al mostrarlos (ya en master).
 - **Hecho, falta probar con una USB real:** respaldo a USB con verificación (rama `fase1-respaldo`).
-- **Siguiente:** probar el respaldo con USB → pendientes cosméticos y por verificar de la Fase 1.
+- **Hecho y probado en un MySQL temporal:** usuario limitado, limpieza y publicación (rama `fase1-produccion`, sale de `fase1-respaldo`). Falta instalar en la laptop del negocio siguiendo `INSTALACION.txt`.
+- **Siguiente:** probar el respaldo con USB → unir `fase1-respaldo` y `fase1-produccion` a master → instalar → pendientes cosméticos y por verificar de la Fase 1.
 - **Cosmético pendiente:** estilizar el ComboBox del login, agrandar el texto de introducción, el panel derecho de Usuarios requiere scroll. En el cobro: confirmación más grande y con los colores del sistema (hoy es un `MessageBox`), y quitar el "Recibir en efectivo" repetido (sale bajo el renglón Efectivo y bajo "Pagó con").
 - Por verificar: que el cajero solo vea Mesas, que la bitácora registre, y el prefijo `pbkdf2$` de los PIN.
 
@@ -214,7 +227,7 @@ Los colores viven en `Recursos/Colores.xaml` y los estilos (BotonNavegacion, Bot
 - Captura de consumos: ¿el cajero escribe el número de comanda en papel (`folio_comanda`, opcional en el esquema)? Hoy no se captura.
 
 ## Seguridad
-- `root` / `root1234` en `appsettings.json` es **solo para desarrollo**. En producción: usuario limitado `lacasadepapa_app` con SELECT/INSERT/UPDATE/EXECUTE y contraseña fuerte para root.
+- `root` / `root1234` en `appsettings.json` es **solo para desarrollo**. En producción: usuario limitado `lacasadepapa_app` (script 05) solo con SELECT/INSERT/UPDATE, y contraseña fuerte para root. Toda la app y el respaldo funcionan con esos permisos: no usar `DELETE`, DDL ni tablas temporales en el código. No hace falta otro usuario para respaldos. Si algún día hay procedimientos almacenados, añadir EXECUTE.
 - **`appsettings.json` no se sube a git** (está en `.gitignore`).
 
 ## Cómo trabajar aquí
