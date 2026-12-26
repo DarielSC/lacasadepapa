@@ -74,6 +74,7 @@ public class PruebasLectorMonto
 
     [Theory]
     [InlineData("-5")] [InlineData("1.234")] [InlineData("1,200")] [InlineData("12.")] [InlineData(".5")] [InlineData("abc")] [InlineData("1 2")] [InlineData("999999999")] [InlineData("1e3")]
+    [InlineData("4$5")] [InlineData("45$")] [InlineData("$$45")] [InlineData("٤٥")] [InlineData("４５")] [InlineData("1.٥")]
     public void Rechaza_montos_invalidos(string texto)
     {
         Assert.False(LectorMonto.Leer(texto, true, out var monto));
