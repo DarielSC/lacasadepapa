@@ -130,10 +130,12 @@ public class DatoMesa
         await conn.ExecuteAsync(
             "UPDATE mesas SET estado = 'cerrada', cerrada_en = NOW() WHERE id = @mesaId", new { mesaId }, tx);
 
+        // FOR SHARE: incluye lo que se capturó y cobró mientras se esperaba la mesa
         var total = await conn.ExecuteScalarAsync<decimal>(@"
             SELECT COALESCE(SUM(co.cantidad * co.precio_unitario), 0)
               FROM consumos co JOIN cuentas c ON c.id = co.cuenta_id
-             WHERE c.mesa_id = @mesaId AND c.estado <> 'cancelada' AND co.estado = 'activo'",
+             WHERE c.mesa_id = @mesaId AND c.estado <> 'cancelada' AND co.estado = 'activo'
+               FOR SHARE",
             new { mesaId }, tx);
         await ApoyoDatos.RegistrarBitacoraAsync(conn, tx, actorId, "cerrar_mesa", "mesas", mesaId,
             $"Mesa «{nombreMesa}» cerrada · total {total.ToString("0.00", CultureInfo.InvariantCulture)}" +
@@ -153,7 +155,6 @@ public class DatoMesa
     {
         public int Id { get; set; }
         public string Nombre { get; set; } = "";
-        public int ConsumosActivos { get; set; }
     }
 
     private static async Task<(string NombreMesa, List<CuentaAbierta> Vacias)> ValidarCierreAsync(
@@ -170,13 +171,18 @@ public class DatoMesa
 
         // Bloquear las cuentas abiertas impide que entre un consumo mientras se cierra
         var abiertas = (await conn.QueryAsync<CuentaAbierta>(@"
-            SELECT c.id, c.nombre,
-                   (SELECT COUNT(*) FROM consumos co WHERE co.cuenta_id = c.id AND co.estado = 'activo') AS consumos_activos
-              FROM cuentas c
-             WHERE c.mesa_id = @mesaId AND c.estado = 'abierta'
-             ORDER BY c.abierta_en, c.id" + bloqueo, new { mesaId }, tx)).ToList();
+            SELECT id, nombre
+              FROM cuentas
+             WHERE mesa_id = @mesaId AND estado = 'abierta'
+             ORDER BY abierta_en, id" + bloqueo, new { mesaId }, tx)).ToList();
 
-        var conConsumos = abiertas.Where(c => c.ConsumosActivos > 0).Select(c => $"«{c.Nombre}»").ToList();
+        // Aparte y con FOR SHARE: una lectura normal (o una subconsulta de la anterior) vería los consumos
+        // como estaban al empezar la transacción, sin la comanda que se guardó mientras se esperaba la mesa
+        var sinCobrar = abiertas.Count == 0 ? [] : (await conn.QueryAsync<int>(
+            "SELECT cuenta_id FROM consumos WHERE cuenta_id IN @ids AND estado = 'activo'" + (bloquear ? " FOR SHARE" : ""),
+            new { ids = abiertas.Select(c => c.Id) }, tx)).ToHashSet();
+
+        var conConsumos = abiertas.Where(c => sinCobrar.Contains(c.Id)).Select(c => $"«{c.Nombre}»").ToList();
         if (conConsumos.Count == 1)
             throw new ReglaNegocioException(
                 $"No se puede cerrar la mesa «{mesa.Nombre}»: la cuenta {conConsumos[0]} tiene consumos sin cobrar.");

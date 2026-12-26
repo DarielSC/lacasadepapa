@@ -220,6 +220,10 @@ public class DatoUsuario
         await using var conn = _db.ObtenerConexion();
         await conn.OpenAsync();
         await using var tx = await conn.BeginTransactionAsync();
+
+        // Primero se bloquean los dueños, siempre en el mismo orden: si dos se desactivan entre sí a la vez,
+        // el segundo espera y ya ve el cambio del primero. Debe ir antes de cualquier otra lectura.
+        await conn.ExecuteAsync("SELECT id FROM usuarios WHERE rol = 'dueno' ORDER BY id FOR UPDATE", transaction: tx);
         await ExigirDuenoAsync(conn, tx, actorId);
 
         var objetivo = await conn.QueryFirstOrDefaultAsync<Usuario>(

@@ -114,14 +114,16 @@ public class DatoCuenta
                 ? $"La cuenta «{cuenta.Nombre}» ya está pagada. No se puede quitar."
                 : $"La cuenta «{cuenta.Nombre}» ya se había quitado.");
 
+        // FOR SHARE en los dos conteos: una lectura normal vería la base como estaba al empezar la transacción,
+        // sin la comanda guardada ni la cuenta quitada mientras se esperaba la mesa
         var activos = await conn.ExecuteScalarAsync<int>(
-            "SELECT COUNT(*) FROM consumos WHERE cuenta_id = @cuentaId AND estado = 'activo'", new { cuentaId }, tx);
+            "SELECT COUNT(*) FROM consumos WHERE cuenta_id = @cuentaId AND estado = 'activo' FOR SHARE", new { cuentaId }, tx);
         if (activos > 0)
             throw new ReglaNegocioException(
                 $"La cuenta «{cuenta.Nombre}» ya tiene consumos (los capturaron desde otra ventana). No se quitó.");
 
         var otras = await conn.ExecuteScalarAsync<int>(
-            "SELECT COUNT(*) FROM cuentas WHERE mesa_id = @mesaId AND id <> @cuentaId AND estado IN ('abierta','cerrada')",
+            "SELECT COUNT(*) FROM cuentas WHERE mesa_id = @mesaId AND id <> @cuentaId AND estado IN ('abierta','cerrada') FOR SHARE",
             new { mesaId, cuentaId }, tx);
         if (otras == 0)
             throw new ReglaNegocioException(
