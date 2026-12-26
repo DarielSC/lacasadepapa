@@ -213,7 +213,7 @@ Los colores viven en `Recursos/Colores.xaml` y los estilos (BotonNavegacion, Bot
 - En 3308, 3309 y 3310 la base **se borra y se recrea**; en la 8.0 de desarrollo nunca, pero quedan datos "ZZ": respaldarla antes.
 - `Pantallas` toma el mouse y el teclado: se omite salvo con `LACASA_PANTALLAS=1`. **Avisar a Dariel antes de correrla.**
 - Docker es solo para desarrollo; la palapa usa MySQL 8.4 nativo. `Sql/backup*.sql`, `.env` y cualquier volcado con datos reales nunca van a git.
-- Última corrida (2026-12-26): 235 de 235 en total (8.4, 8.0, lógica y migración). Las 4 de pantallas pasaron antes de las correcciones de concurrencia, montos y productos; falta repetirlas.
+- Última corrida (2026-12-26): 365 de 365 (140 en 8.4, 140 en 8.0, 83 de lógica y 2 de migración). Las 4 de pantallas pasaron antes de las correcciones de concurrencia, montos y productos; falta repetirlas.
 
 ## Estado actual
 - **Hecho y probado en la máquina de Dariel:** login (incluye creación del primer dueño y bloqueo por intentos), marco principal con pestañas, pantalla de Usuarios (crear cajero, cambiar PIN, activar/desactivar). El aviso "No puedes desactivarte a ti mismo" ya sale antes del diálogo de confirmación. Pantalla de Productos y `ContenedorDatos`. Pantalla de Mesas paso 1 (MVVM: `ViewModels/MesasViewModel`, `Datos/DatoMesa` y `DatoCuenta`): lista de mesas abiertas, abrir mesa con primera cuenta, agregar cuentas, cerrar mesa.
