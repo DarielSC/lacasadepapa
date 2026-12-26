@@ -34,3 +34,12 @@ Logs/
 ## Sistema
 Thumbs.db
 .DS_Store
+
+## Volcados con datos reales: nunca van a git
+Sql/backup*.sql
+lacasadepapa_*.sql
+*.sql.parcial
+
+## Contraseñas de los contenedores de prueba
+.env
+!.env.ejemplo
