@@ -170,12 +170,15 @@ public abstract class PruebaConBase : IAsyncLifetime
 
     // ---------- Concurrencia ----------
 
-    /// <summary>Espera a que haya n transacciones detenidas por un bloqueo de otra.</summary>
+    /// <summary>
+    /// Espera a que haya n transacciones detenidas por un bloqueo de otra. Se lee data_lock_waits, que es en vivo;
+    /// innodb_trx guarda una copia vieja si se consulta seguido.
+    /// </summary>
     protected static async Task EsperarBloqueadasAsync(int n)
     {
         for (var i = 0; i < 100; i++)
         {
-            if (await ValorAsync<long>("SELECT COUNT(*) FROM information_schema.innodb_trx WHERE trx_state = 'LOCK WAIT'") >= n) return;
+            if (await ValorAsync<long>("SELECT COUNT(DISTINCT REQUESTING_ENGINE_TRANSACTION_ID) FROM performance_schema.data_lock_waits") >= n) return;
             await Task.Delay(100);
         }
         Assert.Fail($"No se llegó a {n} transacciones en espera: el escenario no se armó.");

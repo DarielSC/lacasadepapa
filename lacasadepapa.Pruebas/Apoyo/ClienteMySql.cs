@@ -34,7 +34,7 @@ public static class ClienteMySql
         // Barrera: los scripts recrean o limpian la base; en la de desarrollo no se corren desde aquí
         if (!s.Desechable) throw new InvalidOperationException("Los scripts no se corren en la base de desarrollo.");
 
-        var inicio = new ProcessStartInfo(Path.Combine(Ajustes.Herramientas84, "bin", "mysql.exe"))
+        var inicio = new ProcessStartInfo(Path.Combine(s.CarpetaMySql, "bin", "mysql.exe"))   // el cliente de la versión de cada servidor
         {
             UseShellExecute = false, CreateNoWindow = true,
             RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true,
