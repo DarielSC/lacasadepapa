@@ -230,6 +230,56 @@ public class PruebasConcurrencia : PruebaConBase
     }
 
     [Fact]
+    public async Task Dos_duenos_que_se_desactivan_a_la_vez_no_dejan_el_sistema_sin_dueno()
+    {
+        var a = await CrearUsuarioAsync("dueno");
+        var b = await CrearUsuarioAsync("dueno");
+        // Solo cuentan estos dos: los demás dueños se apartan mientras dura la prueba
+        var otros = await FilasAsync<int>("SELECT id FROM usuarios WHERE rol = 'dueno' AND activo = 1 AND id NOT IN @ids", new { ids = new[] { a.Id, b.Id } });
+        await RootAsync("UPDATE usuarios SET activo = 0 WHERE id IN @otros", new { otros });
+        try
+        {
+            Exception?[] errores;
+            await using (var freno = await Retencion.TomarAsync("SELECT id FROM usuarios WHERE id IN @ids FOR UPDATE", new { ids = new[] { a.Id, b.Id } }))
+            {
+                var tareas = ALaVezAsync(() => Datos.Usuarios.CambiarActivoAsync(b.Id, false, a.Id), () => Datos.Usuarios.CambiarActivoAsync(a.Id, false, b.Id));
+                await EsperarBloqueadasAsync(2);
+                await freno.SoltarAsync();
+                errores = await tareas;
+            }
+            var quedan = await ValorAsync<long>("SELECT COUNT(*) FROM usuarios WHERE rol = 'dueno' AND activo = 1");
+            Assert.True(quedan == 1, $"Quedaron {quedan} dueños activos.");
+            Assert.Single(errores, e => e is ReglaNegocioException);
+        }
+        finally
+        {
+            await RootAsync("UPDATE usuarios SET activo = 1 WHERE id IN @otros; UPDATE usuarios SET activo = 0 WHERE id IN @ids", new { otros, ids = new[] { a.Id, b.Id } });
+        }
+    }
+
+    [Theory]
+    [InlineData("ZZ Piña", "zz pina")] [InlineData("ZZ Igual", "ZZ Igual")]
+    public async Task El_mismo_nombre_a_la_vez_en_categorias_distintas_tampoco_se_repite(string uno, string otro)
+    {
+        await CrearProductoAsync(1);
+        var sufijo = Nombre("");
+        var otra = Nombre("ZZ cat");
+        Exception?[] errores;
+        await using (var freno = await Retencion.TomarAsync("SELECT id FROM categorias WHERE nombre = 'ZZ pruebas' FOR UPDATE", new { }))
+        {
+            var primera = Task.Run(async () => await Record.ExceptionAsync(() => CrearProductoAsync(10, nombre: uno + sufijo)));
+            await EsperarBloqueadasAsync(1);
+            var segunda = Task.Run(async () => await Record.ExceptionAsync(() => Datos.Productos.GuardarAsync(
+                new Producto { Nombre = otro + sufijo, CategoriaNombre = otra, PrecioVenta = 10 }, Dueno.Id)));
+            await Task.WhenAny(segunda, EsperarBloqueadasAsync(2));   // sin protección, la segunda ni siquiera espera
+            await freno.SoltarAsync();
+            errores = [await primera, await segunda];
+        }
+        Assert.Equal(1, await ValorAsync<long>("SELECT COUNT(*) FROM productos WHERE nombre = @n", new { n = uno + sufijo }));
+        Assert.Single(errores, e => e is ReglaNegocioException);
+    }
+
+    [Fact]
     public async Task Cinco_PIN_equivocados_a_la_vez_se_cuentan_y_bloquean()
     {
         var errores = await ALaVezAsync(Enumerable.Range(0, 5).Select(_ => (Func<Task>)(() => Datos.Usuarios.ValidarPinAsync(Cajero.Id, "0000"))).ToArray());
