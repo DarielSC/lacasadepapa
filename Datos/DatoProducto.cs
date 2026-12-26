@@ -100,6 +100,11 @@ public class DatoProducto
         await using var conn = _db.ObtenerConexion();
         await conn.OpenAsync();
         await using var tx = await conn.BeginTransactionAsync();
+
+        // Un guardado de producto a la vez: el nombre no tiene índice único y dos altas simultáneas lo repetirían.
+        // Se bloquean todas las categorías (no solo la elegida: el nombre es único en todo el catálogo) y se sueltan
+        // al terminar la transacción. Debe ir antes de cualquier otra lectura para ver lo que guardó el anterior.
+        await conn.ExecuteAsync("SELECT id FROM categorias ORDER BY id FOR UPDATE", transaction: tx);
         await ExigirDuenoAsync(conn, tx, actorId);
 
         // Únicos. La intercalación de la BD ignora mayúsculas y acentos: "Café" choca con "cafe".
