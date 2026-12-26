@@ -1,0 +1,26 @@
+PRUEBAS AUTOMÁTICAS (solo desarrollo)
+=====================================
+
+Preparar una vez
+  1. Copiar .env.ejemplo como .env y cambiar las contraseñas.
+  2. docker compose up -d --wait
+  3. ZIP oficial de MySQL 8.4 para Windows (mysql.exe, mysqldump.exe y sus .dll) en
+     %USERPROFILE%\HerramientasLaCasaDePapa\mysql-8.4.13\bin, o la carpeta que diga LACASA_MYSQL84.
+     La aplicación no puede usar el mysqldump del contenedor: es de Linux.
+  4. Sql\backup-para-claudecode.sql: respaldo de la base real. Nunca va a git.
+
+Correr
+  dotnet test                                    todo en MySQL 8.4 (Docker)
+  $env:LACASA_DESTINO = 'mysql80'; dotnet test   datos y ViewModels en la base de desarrollo 8.0 (3306)
+                                                 y scripts en un mysqld 8.0 temporal (3310)
+  Una parte: dotnet test --project lacasadepapa.Pruebas\lacasadepapa.Pruebas.csproj --filter-trait "Categoria=Datos"
+  Categorías: Logica, Datos, ViewModels, Scripts, Migracion, Pantallas
+
+Cuidado
+  - En 3308, 3309 y 3310 la base lacasadepapa se BORRA y se vuelve a crear.
+  - En la 8.0 de desarrollo nunca se borra, pero quedan mesas, usuarios y productos "ZZ": respaldarla antes.
+    Usa el usuario temporal lacasadepapa_prueba; al terminar: DROP USER 'lacasadepapa_prueba'@'localhost';
+  - Migracion (y Scripts con mysql80) necesita el 8.0 temporal en 3310: mysqld --initialize-insecure con su propia
+    --datadir y luego mysqld --port=3310 --mysqlx=OFF con esa misma carpeta.
+  - Pantallas toma el mouse y el teclado. Se omite salvo con $env:LACASA_PANTALLAS = '1' y necesita la aplicación
+    publicada (dotnet publish -p:PublishProfile=Produccion). Sacar antes cualquier memoria USB.

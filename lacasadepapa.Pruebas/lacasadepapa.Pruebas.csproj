@@ -7,6 +7,8 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
     <IsPackable>false</IsPackable>
+    <!-- "dotnet publish" de la solución solo publica la aplicación -->
+    <IsPublishable>false</IsPublishable>
     <RootNamespace>lacasadepapa.Pruebas</RootNamespace>
     <!-- xUnit1051: no hace falta pasar el token de cancelación a cada consulta -->
     <NoWarn>$(NoWarn);xUnit1051</NoWarn>
