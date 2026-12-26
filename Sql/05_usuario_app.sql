@@ -31,6 +31,10 @@ DROP PROCEDURE IF EXISTS crear_usuario_app;
 DELIMITER $$
 CREATE PROCEDURE crear_usuario_app()
 BEGIN
+  -- Se guarda el motivo y se muestra al final, después de borrar este procedimiento
+  DECLARE EXIT HANDLER FOR SQLEXCEPTION
+    GET DIAGNOSTICS CONDITION 1 @error_script = MESSAGE_TEXT;
+
   IF @contrasena IS NULL OR @contrasena = 'CAMBIAR_AQUI' THEN
     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Falta escribir la contraseña en lugar de CAMBIAR_AQUI. No se cambió nada.';
   END IF;
@@ -57,10 +61,16 @@ BEGIN
 END$$
 DELIMITER ;
 
+SET @error_script = NULL;
 CALL crear_usuario_app();
 
 DROP PROCEDURE IF EXISTS crear_usuario_app;
 SET @contrasena = NULL, @sql_usuario = NULL;
+
+-- Si algo falló, el script se detiene aquí. El motivo sale entre comillas:
+--   Incorrect string value: '(motivo)' for function uuid_to_bin
+-- (UUID_TO_BIN solo sirve para mostrarlo; si no hubo error, no hace nada.)
+SET @error_script = UUID_TO_BIN(@error_script);
 
 -- ---------------------------------------------------------------------
 -- Revisión: deben salir solo dos renglones,

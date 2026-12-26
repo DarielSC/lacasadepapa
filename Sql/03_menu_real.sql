@@ -42,9 +42,10 @@ BEGIN
 
   DECLARE EXIT HANDLER FOR SQLEXCEPTION
   BEGIN
+    -- Se guarda el motivo y se muestra al final, después de borrar este procedimiento
+    GET DIAGNOSTICS CONDITION 1 @error_script = MESSAGE_TEXT;
     ROLLBACK;
     DROP TEMPORARY TABLE IF EXISTS tmp_menu;
-    RESIGNAL;
   END;
 
   DROP TEMPORARY TABLE IF EXISTS tmp_menu;
@@ -169,10 +170,16 @@ BEGIN
 END$$
 DELIMITER ;
 
+SET @error_script = NULL;
 CALL cargar_menu_real();
 
 DROP PROCEDURE IF EXISTS cargar_menu_real;
 SET SQL_SAFE_UPDATES = @safe_updates_antes;
+
+-- Si algo falló, el script se detiene aquí. El motivo sale entre comillas:
+--   Incorrect string value: '(motivo)' for function uuid_to_bin
+-- (UUID_TO_BIN solo sirve para mostrarlo; si no hubo error, no hace nada.)
+SET @error_script = UUID_TO_BIN(@error_script);
 
 -- ---------------------------------------------------------------------
 -- Revisión (solo consulta)
