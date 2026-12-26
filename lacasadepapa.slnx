@@ -1,3 +1,4 @@
 <Solution>
   <Project Path="lacasadepapa.csproj" />
+  <Project Path="lacasadepapa.Pruebas/lacasadepapa.Pruebas.csproj" />
 </Solution>
