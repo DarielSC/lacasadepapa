@@ -95,7 +95,7 @@ public sealed class PruebasPantallas(AplicacionPublicada app) : IClassFixture<Ap
     private static AutomationElement Id(Window v, string id) => Esperar(() => v.FindFirstDescendant(c => c.ByAutomationId(id)), id);
 
     private static AutomationElement? Visible(AutomationElement v, ControlType tipo, Func<string, bool> nombre) =>
-        v.FindAllDescendants(c => c.ByControlType(tipo)).FirstOrDefault(e => !e.IsOffscreen && nombre(e.Name));
+        v.FindAllDescendants(c => c.ByControlType(tipo)).FirstOrDefault(e => nombre(e.Properties.Name.ValueOrDefault ?? "") && !e.IsOffscreen);
 
     private static void Boton(Window v, string texto)
     {
@@ -197,9 +197,9 @@ public sealed class PruebasPantallas(AplicacionPublicada app) : IClassFixture<Ap
         Boton(v, "+");
         Texto(v, "2 productos");
         Thread.Sleep(300);
-        foreach (var c in AplicacionPublicada.Codigo) Keyboard.Type(c);
-        Keyboard.Type(VirtualKeyShort.ENTER);
+        LectorSimulado.Escanear(AplicacionPublicada.Codigo);
         Texto(v, $"Agregado: {app.Productos[1].Nombre}");
+        Assert.Contains("detectado: 13 caracteres", string.Concat(Directory.GetFiles(Path.Combine(app.Carpeta, "Logs"), "avisos_*.log").Select(File.ReadAllText)));
         Assert.Equal("", buscar.Text);   // el código no se queda en el buscador
         var total = 2 * app.Productos[0].PrecioVenta + app.Productos[1].PrecioVenta;
         Boton(v, "Confirmar comanda");
@@ -267,10 +267,10 @@ public sealed class PruebasPantallas(AplicacionPublicada app) : IClassFixture<Ap
         Entrar(AplicacionPublicada.Dueno, AplicacionPublicada.PinDueno);
         var v = VentanaCon("rbMesas");
         Assert.Equal("Dueño", Id(v, "txtRol").Name);
-        foreach (var (pestana, contenido) in new[] { ("rbProductos", app.Productos[0].Nombre), ("rbResumen", "Vendido"), ("rbUsuarios", AplicacionPublicada.Cajero), ("rbMesas", "Mesas abiertas") })
+        foreach (var (pestana, contenido) in new[] { ("rbProductos", " activos)"), ("rbResumen", "Vendido"), ("rbUsuarios", AplicacionPublicada.Cajero), ("rbMesas", "Mesas abiertas") })
         {
             Id(v, pestana).AsRadioButton().IsChecked = true;
-            Esperar(() => v.FindAllDescendants().FirstOrDefault(e => !e.IsOffscreen && e.Name.Contains(contenido)), $"{contenido} en {pestana}");
+            Esperar(() => v.FindAllDescendants().FirstOrDefault(e => e.Properties.Name.ValueOrDefault?.Contains(contenido) == true && !e.IsOffscreen), $"{contenido} en {pestana}");
         }
         Boton(v, "Cerrar sesión");
         VentanaCon("btnEntrar");
