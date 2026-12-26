@@ -35,6 +35,8 @@ Utilidades/    HashPin, SesionUsuario, ReglaNegocioException, Registro
 Recursos/      Colores.xaml, Estilos.xaml, logo.png, logo.ico
 Sql/           01_esquema_lacasadepapa.sql, 02_datos_ejemplo_lacasadepapa.sql, 03_menu_real.sql, 04_metodo_transferencia.sql, 05_usuario_app.sql, limpiar_operacion.sql, pruebas_mesas.sql, pruebas_resumen.sql, RESTAURAR_RESPALDO.txt
 Properties/PublishProfiles/Produccion.pubxml   publicación para la laptop del negocio
+lacasadepapa.Pruebas/   pruebas automáticas (xUnit v3 + FlaUI); no se publica. Guía: su LEEME.txt
+docker-compose.yml, .env.ejemplo, global.json   solo desarrollo y pruebas
 INSTALACION.txt   guía de instalación en lenguaje sencillo
 ```
 - Piezas compartidas que ya existen (reutilizarlas, no duplicarlas):
@@ -47,7 +49,7 @@ INSTALACION.txt   guía de instalación en lenguaje sencillo
   - `Vistas/IConfirmaSalida`: una pantalla con trabajo sin guardar; `MainWindow` le pregunta antes de cambiar de pestaña, cerrar sesión o salir.
   - `Utilidades/DetectorEscaner`: distingue escaneo de tecleo por la velocidad entre teclas (sin WPF).
   - `ViewModels/Formato`: `Dinero` (es-MX) y `Piezas` ("1 producto" / "3 productos").
-- `appsettings.ejemplo.json` sí va en git: plantilla para crear `appsettings.json` (`ConnectionStrings:Default` y, opcional, `Escaner:UmbralMs`).
+- `appsettings.ejemplo.json` sí va en git: plantilla para crear `appsettings.json` (`ConnectionStrings:Default` y, opcionales, `Escaner:UmbralMs`, `Respaldo:CarpetaMySql` y `Respaldo:CarpetaLocal`).
 - `Registro.Aviso` escribe notas que no son errores en `Logs/avisos_AAAA-MM-DD.log` (hoy, las pausas medidas del escáner).
 - `Sql/pruebas_resumen.sql` es **solo para pruebas, nunca en producción**: crea cobros y cancelaciones del 21 al 23 nov 2026 alrededor de las 23:00, con productos inactivos `[PRUEBA RESUMEN]`, y trae en comentarios lo que debe mostrar el resumen. No se puede quitar desde la app: usarlo en una copia de la base.
 - `Sql/pruebas_mesas.sql` es **solo para pruebas en desarrollo, nunca en producción**: crea la mesa "Prueba SQL" y prueba a mano consumo activo, cancelación con motivo y cuenta cerrada con pago (todo marcado `[PRUEBA SQL]`).
@@ -62,6 +64,7 @@ Esquema en `Sql/01_esquema_lacasadepapa.sql` (leerlo antes de tocar datos). Tabl
 - `03_menu_real.sql` carga el menú real (30 productos). Corre una sola vez: se detiene si ya hay un `carga_menu` en la bitácora. Desactiva los productos "(ejemplo)" y las categorías sin productos activos.
 - `04_metodo_transferencia.sql` sube una base de la versión 1 a la 2 (pagos por transferencia, un pago por método en cada cuenta). `01_esquema` ya crea la versión 2. Todo cambio de esquema: script numerado nuevo + `version_esquema` + `01` al día.
 - `05_usuario_app.sql` crea (o repone) el usuario limitado; se niega si la contraseña sigue en `CAMBIAR_AQUI`. **No guardar el script con la contraseña escrita.**
+- Los scripts 03 y 05 borran su procedimiento también cuando se niegan: el handler guarda el motivo en `@error_script`, se hace el `DROP` y luego `UUID_TO_BIN(@error_script)` muestra el error (con NULL no hace nada). Un procedimiento no puede borrarse a sí mismo. `04` y `limpiar_operacion` siguen sin handler.
 - `limpiar_operacion.sql` borra la operación de prueba **una sola vez**, antes de la primera venta real. Pide `@confirmo = 'SI'` y se niega si la bitácora ya tiene `limpiar_operacion`: no quitar esa barrera.
 - Categorías inactivas: no salen en el ComboBox de Productos; al guardar un producto con el nombre de una inactiva, se reactiva en vez de crear otra.
 - Claves de `configuracion`: nombre_negocio, hora_corte_dia=23:00, pin_max_intentos=5, pin_bloqueo_minutos=1, respaldo_alerta_horas=24, moneda.
@@ -75,13 +78,14 @@ Esquema en `Sql/01_esquema_lacasadepapa.sql` (leerlo antes de tocar datos). Tabl
 - **PIN:** hash PBKDF2-SHA256 con sal, formato `pbkdf2$120000$sal$hash`. Bloqueo tras 5 intentos fallidos por 1 minuto (valores en `configuracion`).
 - **Bitácora:** registrar acciones relevantes (altas, cambios de precio/costo con detalle, cancelaciones, cambios de PIN, activar/desactivar). Nombres de `accion` en uso (snake_case, reutilizarlos):
   - usuarios: `crear_usuario`, `cambiar_pin`, `activar_usuario`, `desactivar_usuario`, `bloqueo_pin`
-  - productos: `crear_categoria`, `activar_categoria` (al guardar un producto en una categoría inactiva), `carga_menu` (script 03), `crear_producto`, `editar_producto`, `cambiar_precio`, `cambiar_costo`
+  - productos: `crear_categoria`, `activar_categoria` (al guardar un producto en una categoría inactiva), `carga_menu` (script 03), `crear_producto`, `editar_producto`, `cambiar_precio`, `cambiar_costo`, `activar_producto`, `desactivar_producto`
   - mesas: `abrir_mesa`, `agregar_cuenta`, `quitar_cuenta` (entidad `cuentas`; detalle con cuenta, mesa y motivo), `cerrar_cuenta_vacia`, `cerrar_mesa`
   - consumos: `capturar_consumos` (entidad `cuentas`; detalle con mesa, cuenta, "2× Cerveza, 1× Tacos" y total)
   - cobro: `cobrar_cuenta` (entidad `cuentas`; detalle con mesa, cuenta, total, cada pago y propina con su método)
   - corregir consumos: `mover_consumos` (entidad `cuentas`, la de origen; detalle con mesa, origen, destino, productos y total; si no cabe en 500 caracteres se reparte en varios registros), `cancelar_consumo` (entidad `consumos`; el usuario es quien lo pidió; detalle con quién autorizó, cantidad, monto y motivo)
 - **Día de operación:** el corte es a las 23:00 (`hora_corte_dia`). Solo define cuándo corta el día, **no** la hora de cierre del negocio. El día D va de D−1 23:00 a D 22:59:59 (`DiaOperacion`). Con un corte antes del mediodía, iría de D a D+1.
 - **Transacciones:** toda operación que toque varias tablas va en una transacción (Dapper en las clases `Dato*`; a futuro se pueden pasar a procedimientos almacenados).
+- **Leer después de bloquear:** en InnoDB la primera lectura normal de la transacción (p. ej. `ExigirUsuarioActivoAsync`) fija la "foto" de la base. Tras esperar un `FOR UPDATE`, una lectura normal o una subconsulta sigue viendo esa foto vieja. Todo conteo o suma que decida algo después de un bloqueo lleva `FOR SHARE`/`FOR UPDATE` propio, o el bloqueo va antes de cualquier lectura. Así lo hacen `DatoPago`, `DatoMesa.CerrarAsync` y `DatoCuenta.QuitarAsync`; `DatoUsuario.CambiarActivoAsync` bloquea primero a los dueños, y `DatoProducto.GuardarAsync`, las categorías (el nombre de producto no tiene índice único).
 - **Errores:** nunca tragarse excepciones. Reglas de negocio → `ReglaNegocioException` (su mensaje se muestra al usuario). Cualquier otra excepción → mensaje genérico en UI y detalle con `Registro.Error(contexto, ex)` (archivo diario en `Logs/` junto al ejecutable; no depende de MySQL). Nunca mostrar `ex.Message` salvo de `ReglaNegocioException`.
 - Validar reglas **antes** de pedir confirmaciones al usuario (ej.: "No puedes desactivarte a ti mismo" debe salir antes del diálogo "¿Desactivar a X?").
 
@@ -201,8 +205,15 @@ Los colores viven en `Recursos/Colores.xaml` y los estilos (BotonNavegacion, Bot
 - La ventana mide mínimo 1100×600: en 1366×768 la escala de Windows debe ser 100%.
 - Para probar scripts sin tocar la base real: un `mysqld` temporal en otro puerto con su propia carpeta de datos, donde la base también se llama `lacasadepapa`.
 
-- Probado en 8.4.13 (dos instancias temporales): scripts 01, 03, 05 y `limpiar_operacion`, respaldo con el `mysqldump` 8.4 y su restauración, y 21 operaciones con el usuario limitado, tanto restaurando un respaldo hecho en 8.0 como desde cero. Restaurar en 8.0 un respaldo hecho en 8.4 **no** se ha probado.
+- Probado en 8.4.13 (dos instancias temporales): scripts 01, 03, 05 y `limpiar_operacion`, respaldo con el `mysqldump` 8.4 y su restauración, y 21 operaciones con el usuario limitado, tanto restaurando un respaldo hecho en 8.0 como desde cero. Restaurar en 8.0 un respaldo hecho en 8.4 también funciona (y al revés), con las 12 tablas idénticas (2026-12-26).
 - En 8.4 el servicio se llama `MySQL84` y ya no hay instalador único: servidor y Workbench van por separado.
+
+## Pruebas automáticas
+- Proyecto `lacasadepapa.Pruebas`. Categorías: `Logica`, `Datos`, `ViewModels`, `Scripts`, `Migracion`, `Pantallas`. Por defecto usa MySQL 8.4 en Docker (3308 copia real, 3309 desde cero); con `LACASA_DESTINO=mysql80`, la 8.0 de desarrollo.
+- En 3308, 3309 y 3310 la base **se borra y se recrea**; en la 8.0 de desarrollo nunca, pero quedan datos "ZZ": respaldarla antes.
+- `Pantallas` toma el mouse y el teclado: se omite salvo con `LACASA_PANTALLAS=1`. **Avisar a Dariel antes de correrla.**
+- Docker es solo para desarrollo; la palapa usa MySQL 8.4 nativo. `Sql/backup*.sql`, `.env` y cualquier volcado con datos reales nunca van a git.
+- Última corrida (2026-12-26): 235 de 235 en total (8.4, 8.0, lógica y migración). Las 4 de pantallas pasaron antes de las correcciones de concurrencia, montos y productos; falta repetirlas.
 
 ## Estado actual
 - **Hecho y probado en la máquina de Dariel:** login (incluye creación del primer dueño y bloqueo por intentos), marco principal con pestañas, pantalla de Usuarios (crear cajero, cambiar PIN, activar/desactivar). El aviso "No puedes desactivarte a ti mismo" ya sale antes del diálogo de confirmación. Pantalla de Productos y `ContenedorDatos`. Pantalla de Mesas paso 1 (MVVM: `ViewModels/MesasViewModel`, `Datos/DatoMesa` y `DatoCuenta`): lista de mesas abiertas, abrir mesa con primera cuenta, agregar cuentas, cerrar mesa.
@@ -216,9 +227,10 @@ Los colores viven en `Recursos/Colores.xaml` y los estilos (BotonNavegacion, Bot
 - **Hecho y probado a mano:** quitar cuenta vacía y agrupar consumos iguales al mostrarlos (ya en master).
 - **Hecho, falta probar con una USB real:** respaldo a USB con verificación (rama `fase1-respaldo`).
 - **Hecho y probado en MySQL temporales (8.0.46 y 8.4.13):** usuario limitado, limpieza y publicación (rama `fase1-produccion`, sale de `fase1-respaldo`). Falta instalar en la laptop del negocio siguiendo `INSTALACION.txt`.
-- **Siguiente:** probar el respaldo con USB → unir `fase1-respaldo` y `fase1-produccion` a master → instalar → pendientes cosméticos y por verificar de la Fase 1.
+- **Hecho y probado:** pruebas automáticas y corrección de los errores que encontraron (rama `fase1-pruebas`, sin push).
+- **Siguiente:** unir `fase1-pruebas` → probar el respaldo con USB → instalar → pendientes cosméticos y por verificar de la Fase 1.
 - **Cosmético pendiente:** estilizar el ComboBox del login, agrandar el texto de introducción, el panel derecho de Usuarios requiere scroll. En el cobro: confirmación más grande y con los colores del sistema (hoy es un `MessageBox`), y quitar el "Recibir en efectivo" repetido (sale bajo el renglón Efectivo y bajo "Pagó con").
-- Por verificar: que el cajero solo vea Mesas, que la bitácora registre, y el prefijo `pbkdf2$` de los PIN.
+- Verificado con pruebas automáticas: el cajero solo ve Mesas, la bitácora registra y los PIN llevan el prefijo `pbkdf2$`.
 
 ## Pendientes de negocio (no inventar)
 - Costos reales de los productos del menú (hoy en $0).
