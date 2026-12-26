@@ -1,0 +1,38 @@
+# SOLO PARA DESARROLLO Y PRUEBAS. La palapa usa MySQL 8.4 nativo de Windows (ver INSTALACION.txt).
+#
+#   copia (3308)  copia real: se restaura Sql/backup-para-claudecode.sql y se prueban scripts y pantallas
+#   cero  (3309)  base desde cero: datos, concurrencia y pruebas destructivas
+#
+# Son dos servidores porque los scripts y los permisos usan el nombre fijo "lacasadepapa".
+# Las pruebas BORRAN y recrean la base en los dos. Antes de levantarlos: copiar .env.ejemplo como .env.
+#   docker compose up -d --wait        levantar
+#   docker compose stop                apagar sin perder los datos
+
+name: lacasadepapa-pruebas
+
+x-mysql: &mysql
+  image: mysql:8.4
+  environment:
+    MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Falta el archivo .env}
+  # Misma hora que Windows en el centro de México: el sistema compara NOW() con el reloj de la computadora
+  command: ["--default-time-zone=-06:00"]
+  healthcheck:
+    # Por TCP: durante la preparación inicial el servidor temporal solo escucha por socket
+    test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -P 3306 -uroot -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
+    interval: 2s
+    timeout: 3s
+    retries: 60
+
+services:
+  copia:
+    <<: *mysql
+    ports: ["127.0.0.1:3308:3306"]   # solo desde esta computadora
+    volumes: ["copia:/var/lib/mysql"]
+  cero:
+    <<: *mysql
+    ports: ["127.0.0.1:3309:3306"]
+    volumes: ["cero:/var/lib/mysql"]
+
+volumes:
+  copia:
+  cero:

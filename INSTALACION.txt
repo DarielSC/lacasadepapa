@@ -131,6 +131,13 @@ PASO 5. DILE AL SISTEMA CÓMO ENTRAR
    Nunca pongas aquí la contraseña de root.
 4. Guarda y cierra.
 
+SOLO PARA SOPORTE (opcional). El apartado "Respaldo" se deja vacío: así el
+sistema encuentra solo el programa de respaldo y guarda la copia local en
+C:\LaCasaDePapa\Respaldos. Si algún día hace falta cambiarlo:
+     - "CarpetaMySql": carpeta de MySQL que tiene adentro bin\mysqldump.exe.
+     - "CarpetaLocal": carpeta para la copia en esta computadora.
+Las rutas van completas y con doble diagonal: "D:\\Respaldos".
+
 
 PASO 6. ACCESO DIRECTO
 ----------------------

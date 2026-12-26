@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Windows;
 using Dapper;
 using lacasadepapa.Datos;
+using lacasadepapa.Logica;
 using lacasadepapa.Utilidades;
 using lacasadepapa.Vistas;
 
@@ -36,6 +37,8 @@ public partial class App : Application
         }
 
         DetectorEscaner.UmbralMs = LeerUmbralEscaner();
+        ServicioRespaldo.CarpetaMySqlElegida = LeerCarpetaRespaldo("CarpetaMySql");
+        ServicioRespaldo.CarpetaLocalEnUso = LeerCarpetaRespaldo("CarpetaLocal") ?? ServicioRespaldo.CarpetaLocal;
         var datos = new ContenedorDatos(cadena);
 
         // Ciclo: login → ventana principal → (cerrar sesión) → login...
@@ -89,5 +92,29 @@ public partial class App : Application
             Registro.Error("Inicio: leer Escaner:UmbralMs de appsettings.json", ex);
         }
         return DetectorEscaner.UmbralPredeterminado;
+    }
+
+    /// <summary>
+    /// Respaldo:CarpetaMySql y Respaldo:CarpetaLocal de appsettings.json (opcionales). Null si falta, está vacía o no es
+    /// una ruta completa: entonces se usa la de siempre.
+    /// </summary>
+    private static string? LeerCarpetaRespaldo(string clave)
+    {
+        try
+        {
+            var ruta = Path.Combine(AppContext.BaseDirectory, "appsettings.json");
+            using var doc = JsonDocument.Parse(File.ReadAllText(ruta));
+            if (!doc.RootElement.TryGetProperty("Respaldo", out var respaldo)
+                || !respaldo.TryGetProperty(clave, out var valor)) return null;
+            var carpeta = valor.GetString()?.Trim();
+            if (string.IsNullOrEmpty(carpeta)) return null;
+            if (Path.IsPathFullyQualified(carpeta)) return carpeta;
+            Registro.Aviso("Inicio", $"Respaldo:{clave} = {carpeta} no es una ruta completa; se usa la de siempre.");
+        }
+        catch (Exception ex)
+        {
+            Registro.Error($"Inicio: leer Respaldo:{clave} de appsettings.json", ex);
+        }
+        return null;
     }
 }

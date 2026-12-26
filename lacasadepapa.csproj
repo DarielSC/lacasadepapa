@@ -8,6 +8,8 @@
     <UseWPF>true</UseWPF>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <ApplicationIcon>Recursos\logo.ico</ApplicationIcon>
+    <!-- Las pruebas viven en su propio proyecto dentro de esta carpeta -->
+    <DefaultItemExcludes>$(DefaultItemExcludes);lacasadepapa.Pruebas\**</DefaultItemExcludes>
   </PropertyGroup>
 
   <ItemGroup>
@@ -35,6 +37,10 @@
       <!-- El de desarrollo (con root) nunca sale en la publicación -->
       <CopyToPublishDirectory>Never</CopyToPublishDirectory>
     </None>
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="lacasadepapa.Pruebas" />
   </ItemGroup>
 
   <!-- Lo que acompaña a la aplicación publicada -->

@@ -17,6 +17,16 @@ public static class ServicioRespaldo
 {
     public const string NombreCarpeta = "Respaldos La Casa de Papá";
     public const string CarpetaLocal = @"C:\LaCasaDePapa\Respaldos";
+
+    /// <summary>appsettings.json, Respaldo:CarpetaLocal (opcional): otra carpeta para la copia de esta computadora.</summary>
+    public static string CarpetaLocalEnUso { get; set; } = CarpetaLocal;
+
+    /// <summary>
+    /// appsettings.json, Respaldo:CarpetaMySql (opcional): carpeta que contiene bin\mysqldump.exe.
+    /// Null = la que informa el servidor (@@basedir), que es lo normal con MySQL en esta misma computadora.
+    /// </summary>
+    public static string? CarpetaMySqlElegida { get; set; }
+
     public const int CopiasLocales = 30;
     private static readonly TimeSpan TiempoMaximo = TimeSpan.FromMinutes(10);
     private const long EspacioMinimo = 100L * 1024 * 1024;
@@ -33,8 +43,9 @@ public static class ServicioRespaldo
     /// si una falla se intenta la otra, y solo es error si no quedó ninguna. Nunca queda un .sql incompleto.
     /// </summary>
     public static async Task<ResultadoRespaldo> RespaldarAsync(
-        OrigenRespaldo origen, string? raizUsb, string carpetaLocal = CarpetaLocal)
+        OrigenRespaldo origen, string? raizUsb, string? carpetaLocal = null)
     {
+        carpetaLocal ??= CarpetaLocalEnUso;
         var nombre = $"{origen.BaseDatos}_{DateTime.Now:yyyy-MM-dd_HHmmss}.sql";
         var temporal = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}_{nombre}");
         try
@@ -123,7 +134,7 @@ public static class ServicioRespaldo
 
     private static async Task VolcarAsync(OrigenRespaldo origen, string destino)
     {
-        var programa = Path.Combine(origen.CarpetaMySql, "bin", "mysqldump.exe");
+        var programa = Path.Combine(CarpetaMySqlElegida ?? origen.CarpetaMySql, "bin", "mysqldump.exe");
         if (!File.Exists(programa))
         {
             Registro.Aviso("Respaldo", "No existe " + programa);
