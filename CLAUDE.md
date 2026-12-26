@@ -213,7 +213,7 @@ Los colores viven en `Recursos/Colores.xaml` y los estilos (BotonNavegacion, Bot
 - En 3308, 3309 y 3310 la base **se borra y se recrea**; en la 8.0 de desarrollo nunca, pero quedan datos "ZZ": respaldarla antes.
 - `Pantallas` toma el mouse y el teclado: se omite salvo con `LACASA_PANTALLAS=1`. **Avisar a Dariel antes de correrla.**
 - Docker es solo para desarrollo; la palapa usa MySQL 8.4 nativo. `Sql/backup*.sql`, `.env` y cualquier volcado con datos reales nunca van a git.
-- Última corrida (2026-12-26): 365 de 365 (140 en 8.4, 140 en 8.0, 83 de lógica y 2 de migración). Las 4 de pantallas pasaron antes de las correcciones de concurrencia, montos y productos; falta repetirlas.
+- Última corrida (2026-12-26): 365 de 365 (140 en 8.4, 140 en 8.0, 83 de lógica y 2 de migración). Las 4 de pantallas también pasan, sobre la aplicación publicada con las correcciones.
 
 ## Estado actual
 - **Hecho y probado en la máquina de Dariel:** login (incluye creación del primer dueño y bloqueo por intentos), marco principal con pestañas, pantalla de Usuarios (crear cajero, cambiar PIN, activar/desactivar). El aviso "No puedes desactivarte a ti mismo" ya sale antes del diálogo de confirmación. Pantalla de Productos y `ContenedorDatos`. Pantalla de Mesas paso 1 (MVVM: `ViewModels/MesasViewModel`, `Datos/DatoMesa` y `DatoCuenta`): lista de mesas abiertas, abrir mesa con primera cuenta, agregar cuentas, cerrar mesa.
@@ -227,8 +227,8 @@ Los colores viven en `Recursos/Colores.xaml` y los estilos (BotonNavegacion, Bot
 - **Hecho y probado a mano:** quitar cuenta vacía y agrupar consumos iguales al mostrarlos (ya en master).
 - **Hecho, falta probar con una USB real:** respaldo a USB con verificación (rama `fase1-respaldo`).
 - **Hecho y probado en MySQL temporales (8.0.46 y 8.4.13):** usuario limitado, limpieza y publicación (rama `fase1-produccion`, sale de `fase1-respaldo`). Falta instalar en la laptop del negocio siguiendo `INSTALACION.txt`.
-- **Hecho y probado:** pruebas automáticas y corrección de los errores que encontraron (rama `fase1-pruebas`, sin push).
-- **Siguiente:** unir `fase1-pruebas` → probar el respaldo con USB → instalar → pendientes cosméticos y por verificar de la Fase 1.
+- **Hecho y probado:** pruebas automáticas y corrección de los errores que encontraron (ya en master).
+- **Siguiente:** probar el respaldo con USB → instalar → pendientes cosméticos y por verificar de la Fase 1.
 - **Cosmético pendiente:** estilizar el ComboBox del login, agrandar el texto de introducción, el panel derecho de Usuarios requiere scroll. En el cobro: confirmación más grande y con los colores del sistema (hoy es un `MessageBox`), y quitar el "Recibir en efectivo" repetido (sale bajo el renglón Efectivo y bajo "Pagó con").
 - Verificado con pruebas automáticas: el cajero solo ve Mesas, la bitácora registra y los PIN llevan el prefijo `pbkdf2$`.
 

@@ -73,6 +73,21 @@ File > Open SQL Script, elige el archivo y haz clic en el primer botón del
 rayo, sin tener nada seleccionado. Si sale un renglón rojo abajo, detente y
 llama a soporte.
 
+NOTA sobre 03_menu_real.sql y 05_usuario_app.sql: cuando se niegan a correr,
+el renglón rojo dice algo así:
+
+  Incorrect string value: 'El menú real ya se cargó antes. No se cambió nada.'
+  for function uuid_to_bin
+
+Es normal. El motivo real es lo que va entre comillas, y no se cambió nada.
+Los motivos que puedes resolver tú:
+     - "No hay un dueño activo...": abre el sistema, crea al dueño y vuelve
+       a ejecutar el 03.
+     - "El menú real ya se cargó antes...": no hace falta hacer nada.
+     - "Falta escribir la contraseña..." o "Contraseña no válida...": corrige
+       la contraseña en el 05 (PASO 4) y vuelve a ejecutarlo.
+Si entre comillas dice otra cosa, llama a soporte.
+
 
 FORMA A (RECOMENDADA): con un respaldo
 Trae los productos, precios, costos y usuarios que ya se capturaron.
@@ -171,8 +186,8 @@ PASO 8. PRUEBA EL ESCÁNER
    campo del código. Guarda.
 4. En Mesas abre una mesa de prueba, haz clic en "Capturar" y escanea el
    mismo producto: debe agregarse a la comanda.
-5. Si a veces no lo reconoce, avisa a soporte: se ajusta "UmbralMs" en
-   appsettings.json con los tiempos que guarda la carpeta Logs.
+5. Si no lo reconoce, o solo a veces, mira "SI EL LECTOR NO SE DETECTA",
+   más abajo.
 6. Descarta la comanda y cierra la mesa vacía.
 
 
@@ -224,6 +239,40 @@ LO QUE NO DEBES HACER:
 Para soporte: el motivo está en el archivo que termina en .err, en
 C:\ProgramData\MySQL\MySQL Server 8.4\Data
 y los errores del sistema en C:\LaCasaDePapa\Sistema\Logs
+
+
+SI EL LECTOR NO SE DETECTA
+==========================
+El sistema distingue el lector de una persona por la rapidez con que llegan
+las teclas. Si el lector escribe más lento de lo esperado, el número se queda
+en el buscador y el producto no se agrega. Se arregla subiendo "UmbralMs".
+
+1. En Mesas abre una mesa de prueba, haz clic en "Capturar" y escanea el mismo
+   producto unas 10 veces.
+2. Abre la carpeta C:\LaCasaDePapa\Sistema\Logs y ahí el archivo
+   avisos_ con la fecha de hoy (por ejemplo avisos_2026-12-26.log).
+   Cada escaneo deja un renglón como este:
+
+   Escáner: NO detectado: 13 caracteres, pausa máxima entre teclas 42 ms,
+   Enter a 38 ms, umbral 30 ms
+
+3. En los renglones con el número de caracteres de tu código, busca el tiempo
+   más grande, sea de "pausa máxima entre teclas" o de "Enter a".
+   En el ejemplo es 42.
+4. Súmale unos 10. En el ejemplo queda en 52.
+5. Cierra el sistema. Abre C:\LaCasaDePapa\Sistema\appsettings.json con el
+   Bloc de notas y cambia solo el número de "UmbralMs":
+       "UmbralMs": 52
+   Se permite de 5 a 200. Guarda y cierra.
+6. Abre el sistema y vuelve a escanear 10 veces: los renglones nuevos deben
+   decir "detectado".
+7. Descarta la comanda y cierra la mesa vacía.
+
+No lo subas más de lo necesario: con un número muy alto, el sistema puede
+confundir a alguien que teclea rápido con el lector. Si necesitas más de 80,
+llama a soporte.
+Si no aparece ningún renglón, el lector no manda "Enter" o escribe demasiado
+lento: haz la prueba del Bloc de notas del PASO 8 y llama a soporte.
 
 
 CUANDO HAYA UNA VERSIÓN NUEVA DEL SISTEMA
